@@ -61,8 +61,8 @@
       window.MascotOEI.hide();
     }
     if (oeiImg) {
-      oeiImg.src = './assets/img/oei/eureka.gif';
-      oeiImg.alt = '吉祥物 OEI：靈光一閃慶祝過關';
+      oeiImg.src = './assets/img/oei/love.gif';
+      oeiImg.alt = '吉祥物 OEI：心心眼慶祝過關';
     }
 
     const spHost = document.getElementById('cbSparkles');

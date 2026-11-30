@@ -642,7 +642,18 @@ function populateTeacherStudentSelect(list) {
   const sel = document.getElementById('homeTeacherStudentSelect');
   if (!sel || !Array.isArray(list)) return;
   const prev = sel.value;
-  sel.innerHTML = '<option value="">檢視本人</option>' + list.map((s) =>
+  const parseStuKey = (lbl) => {
+    const m = String(lbl || '').trim().match(/^(\S+)\s+(\d+)號/);
+    return m ? { cls: m[1].toUpperCase(), no: Number(m[2]), raw: String(lbl || '') } : { cls: 'ZZZ', no: 9999, raw: String(lbl || '') };
+  };
+  const sorted = list.slice().sort((a, b) => {
+    const ka = parseStuKey(a.label);
+    const kb = parseStuKey(b.label);
+    if (ka.cls !== kb.cls) return ka.cls.localeCompare(kb.cls, undefined, { numeric: true });
+    if (ka.no !== kb.no) return ka.no - kb.no;
+    return ka.raw.localeCompare(kb.raw);
+  });
+  sel.innerHTML = '<option value="">檢視本人</option>' + sorted.map((s) =>
     `<option value="${escapeHtml(s.email)}">${escapeHtml(s.label)}</option>`
   ).join('');
   if (prev) sel.value = prev;
