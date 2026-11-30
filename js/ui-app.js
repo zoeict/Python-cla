@@ -180,8 +180,10 @@ function renderGoogleSignInBtn() {
 async function handleGoogleCredentialResponse(response) {
   const errEl = document.getElementById('loginErrorMsg');
   const info = decodeJwtPayload(response.credential);
-  if (!info || !info.email) {
-    if (errEl) { errEl.textContent = 'Google 驗證失敗，請重試。'; errEl.classList.remove('hidden'); }
+  const expectedCid = getGoogleClientId();
+  const isVerified = info && (info.email_verified === true || String(info.email_verified || '').toLowerCase() === 'true');
+  if (!info || !info.email || !isVerified || (expectedCid && info.aud !== expectedCid) || isIdTokenExpiredLocally(response.credential)) {
+    if (errEl) { errEl.textContent = 'Google 驗證失敗或憑證已過期，請重試。'; errEl.classList.remove('hidden'); }
     return;
   }
   const email = String(info.email).trim().toLowerCase();
@@ -274,6 +276,13 @@ function signOutUser() {
     sessionStorage.removeItem('hkdse_py_id_token');
   } catch (e) {}
 
+  const tSel = document.getElementById('homeTeacherStudentSelect');
+  if (tSel) tSel.innerHTML = '<option value="">檢視本人</option>';
+  try {
+    if (typeof google !== 'undefined' && google.accounts && google.accounts.id && typeof google.accounts.id.disableAutoSelect === 'function') {
+      google.accounts.id.disableAutoSelect();
+    }
+  } catch (e) {}
   document.getElementById('sw-showAnswer')?.classList.remove('is-on');
   applyLoggedInUser(null);
   renderHomeProfile({ hasGrades: false, grades: {} });
@@ -956,7 +965,7 @@ function renderSegmentedQuestionNav(list, activeId, autoSyncPage = true) {
       if (locked) cls.push('is-locked');
       if (isAct) cls.push('is-active');
       else if (passed) cls.push('is-passed');
-      return `<button type="button" class="${cls.join(' ')}" onclick="selectQuestion('${escapeHtml(q.id)}', true)">${escapeHtml(q.id)}${locked ? ' 🔒' : ''}</button>`;
+      return `<button type="button" class="${cls.join(' ')}" data-qid="${escapeHtml(q.id)}" onclick="selectQuestion(this.dataset.qid, true)">${escapeHtml(q.id)}${locked ? ' 🔒' : ''}</button>`;
     }).join('');
     return;
   }
@@ -999,7 +1008,7 @@ function renderSegmentedQuestionNav(list, activeId, autoSyncPage = true) {
     else if (passed) cls.push('is-passed');
     const label = String(absIdx + 1);
     const tip = state.tab === 'textbook' ? shortenCatalogTitle(q.title) : `第 ${absIdx + 1} 題`;
-    return `<button type="button" title="${escapeHtml(tip)}" class="${cls.join(' ')}" onclick="selectQuestion('${escapeHtml(q.id)}', true)">${escapeHtml(label)}</button>`;
+    return `<button type="button" title="${escapeHtml(tip)}" class="${cls.join(' ')}" data-qid="${escapeHtml(q.id)}" onclick="selectQuestion(this.dataset.qid, true)">${escapeHtml(label)}</button>`;
   }).join('');
 
   if (totalPages > 1) {
@@ -1135,6 +1144,8 @@ async function renderCodingWorkbench(q) {
     editor.value = '# 載入老師答案中...';
     updateLineNumbers();
     const res = await fetchTeacherAnswer(isTb ? 'textbook' : 'level', q.id);
+    const curQ = getActiveQuestion();
+    if (!curQ || curQ.id !== q.id) return;
     if (res && res.status === 'ok' && res.data && res.data.solution) {
       editor.value = res.data.solution;
       markAuditSystemFill(editor.value);
@@ -1200,6 +1211,8 @@ function insertCode(str) {
   const s = editor.selectionStart || 0;
   const e = editor.selectionEnd || 0;
   editor.value = editor.value.slice(0, s) + str + editor.value.slice(e);
+  _silentAudit.keystrokes += Math.max(1, String(str || '').length);
+  markAuditSystemFill(editor.value);
   editor.focus();
   editor.selectionStart = editor.selectionEnd = s + str.length;
   updateLineNumbers();
@@ -1433,7 +1446,15 @@ async function runCode(isSubmit) {
       hasError: !res.ok
     });
     applyAuthoritativeGradeResult(cloudRes);
-    if (cloudRes.status === 'ok' && cloudRes.passed) {
+    if (!cloudRes || cloudRes.status !== 'ok') {
+      setBadge('連線異常', 'err');
+      outEl.textContent = (cloudRes && cloudRes.message) || '雲端批改失敗，請稍後再試。';
+      if (cloudRes && cloudRes.message) showToast(cloudRes.message, true);
+      playError();
+      if (window.MascotOEI) window.MascotOEI.react('alert', (cloudRes && cloudRes.message) || '雲端連線異常，請稍後再試。');
+      return;
+    }
+    if (cloudRes.passed) {
       tbState.done[q.id] = true;
       state.passedCode[q.id] = code;
       setBadge('✓ 已過關', 'ok');
@@ -1531,6 +1552,8 @@ async function renderDebugQuiz(q) {
   let teachAns = null;
   if (isTeacherUser() && state.teacherShowAnswer) {
     const res = await fetchTeacherAnswer('level', q.id);
+    const curQ = getActiveQuestion();
+    if (!curQ || curQ.id !== q.id) return;
     if (res && res.status === 'ok') teachAns = res.data;
   }
 
@@ -1662,7 +1685,10 @@ async function renderDryRunFindOut(q) {
   const inp = document.getElementById('drAnsInput');
   if (isTeacherUser() && state.teacherShowAnswer) {
     const res = await fetchTeacherAnswer('level', q.id);
+    const curQ = getActiveQuestion();
+    if (!curQ || curQ.id !== q.id) return;
     inp.value = (res && res.status === 'ok' && res.data && res.data.answer) ? res.data.answer : '';
+    markAuditSystemFill(inp.value);
   } else {
     inp.value = loadDraft('dr', q.id) || '';
   }
@@ -1740,6 +1766,8 @@ async function renderExtraQuestion(q) {
   const expBox = document.getElementById('mcqExplanationBox');
   if (showTeach) {
     const res = await fetchTeacherAnswer('practice', q.id);
+    const curQ = getActiveQuestion();
+    if (!curQ || curQ.id !== q.id) return;
     if (res && res.status === 'ok' && res.data) {
       teachAns = res.data;
       document.getElementById('mcqExplanationText').innerHTML = renderPracticeMd(teachAns.explain || teachAns.expected || '');
@@ -1881,7 +1909,7 @@ function buildCatalogHtml() {
       (`${ex.id} ${ex.chapter} ${ex.title} ${ex.page || ''}`).toLowerCase().includes(qStr)
     );
     const listHtml = items.length ? items.map((ex, idx) => `
-      <button type="button" onclick="jumpFromDrawer('${ex.id}')" class="drawer-item ${state.activeId.textbook === ex.id ? 'is-active' : ''}">
+      <button type="button" data-qid="${escapeHtml(ex.id)}" onclick="jumpFromDrawer(this.dataset.qid)" class="drawer-item ${state.activeId.textbook === ex.id ? 'is-active' : ''}">
         <span class="t-ctrl truncate">${idx + 1}. ${escapeHtml(shortenCatalogTitle(ex.title))}</span>
         <span class="t-mono shrink-0" style="color: ${tbState.done[ex.id] ? 'var(--accent-mint-ink)' : 'var(--ink-muted)'};">${tbState.done[ex.id] ? '✓' : '›'}</span>
       </button>
@@ -1890,9 +1918,9 @@ function buildCatalogHtml() {
     return {
       title: '課本例題目錄',
       html: `
-        <input type="text" value="${escapeHtml(state.drawerSearch)}" oninput="onCatalogSearch(this.value)" placeholder="搜尋章節或關鍵字..." class="w-full surface-well px-3 py-2 t-ctrl outline-none" style="color: var(--ink-primary);" />
+        <input type="text" data-cat-search="1" value="${escapeHtml(state.drawerSearch)}" oninput="onCatalogSearch(this)" placeholder="搜尋章節或關鍵字..." class="w-full surface-well px-3 py-2 t-ctrl outline-none" style="color: var(--ink-primary);" />
         <div class="flex flex-wrap gap-1.5">
-          ${books.map((b) => `<button type="button" onclick="setTextbookBookFilter('${b}')" class="t-mono px-2.5 py-1 rounded-full border-0 cursor-pointer" style="background: ${state.bookFilter === b ? '#E6FF00' : 'var(--bg-well)'}; color: ${state.bookFilter === b ? '#111111' : 'var(--ink-primary)'}; font-weight: ${state.bookFilter === b ? '700' : '500'};">${labels[b]}</button>`).join('')}
+          ${books.map((b) => `<button type="button" data-book="${escapeHtml(b)}" onclick="setTextbookBookFilter(this.dataset.book)" class="t-mono px-2.5 py-1 rounded-full border-0 cursor-pointer" style="background: ${state.bookFilter === b ? '#E6FF00' : 'var(--bg-well)'}; color: ${state.bookFilter === b ? '#111111' : 'var(--ink-primary)'}; font-weight: ${state.bookFilter === b ? '700' : '500'};">${labels[b]}</button>`).join('')}
         </div>
         <div class="space-y-1.5">${listHtml}</div>
       `
@@ -1912,7 +1940,7 @@ function buildCatalogHtml() {
         ${c.subs.map(([sc, stitle]) => {
           const subAll = vis.filter((x) => x.subCode === sc);
           const subDone = subAll.filter((x) => practiceState.done[x.id]).length;
-          return `<button type="button" onclick="jumpToExtraSub('${sc}')" class="drawer-item ${state.activeSubCode === sc ? 'is-active' : ''}" style="background: var(--bg-card);">
+          return `<button type="button" data-sub="${escapeHtml(sc)}" onclick="jumpToExtraSub(this.dataset.sub)" class="drawer-item ${state.activeSubCode === sc ? 'is-active' : ''}" style="background: var(--bg-card);">
             <span class="t-ctrl truncate">${escapeHtml(stitle)}</span>
             <span class="t-mono shrink-0" style="color: var(--ink-muted);">${subDone}/${subAll.length}</span>
           </button>`;
@@ -1924,7 +1952,7 @@ function buildCatalogHtml() {
   return {
     title: '額外操練課題',
     html: `
-      <input type="text" value="${escapeHtml(state.drawerSearch)}" oninput="onCatalogSearch(this.value)" placeholder="搜尋課題..." class="w-full surface-well px-3 py-2 t-ctrl outline-none" style="color: var(--ink-primary);" />
+      <input type="text" data-cat-search="1" value="${escapeHtml(state.drawerSearch)}" oninput="onCatalogSearch(this)" placeholder="搜尋課題..." class="w-full surface-well px-3 py-2 t-ctrl outline-none" style="color: var(--ink-primary);" />
       <div class="space-y-2">${listHtml}</div>
     `
   };
@@ -1942,9 +1970,23 @@ function renderCatalogIntoTargets() {
   if (b2) b2.innerHTML = html;
 }
 
-function onCatalogSearch(val) {
+function onCatalogSearch(inp) {
+  const isEl = inp && typeof inp === 'object' && 'value' in inp;
+  const val = isEl ? inp.value : inp;
+  const selStart = isEl ? inp.selectionStart : null;
+  const selEnd = isEl ? inp.selectionEnd : null;
+  const inDesktop = isEl && Boolean(inp.closest('#desktopCatalogSidebar'));
   state.drawerSearch = String(val || '').trim().toLowerCase();
   renderCatalogIntoTargets();
+  const hostSel = inDesktop ? '#desktopCatalogBody [data-cat-search]' : '#catalogBody [data-cat-search]';
+  const nextInp = document.querySelector(hostSel);
+  if (nextInp) {
+    nextInp.value = String(val || '');
+    nextInp.focus();
+    if (selStart !== null && selEnd !== null) {
+      try { nextInp.setSelectionRange(selStart, selEnd); } catch (e) {}
+    }
+  }
 }
 
 function setTextbookBookFilter(book) {
@@ -2084,6 +2126,8 @@ function bindSecurityAndErgonomics() {
           e.preventDefault();
           el.value = el.value.slice(0, s) + '\n' + indent + extra + el.value.slice(el.selectionEnd || s);
           el.selectionStart = el.selectionEnd = s + 1 + indent.length + extra.length;
+          _silentAudit.keystrokes += 1;
+          markAuditSystemFill(el.value);
           updateLineNumbers();
           return;
         }
@@ -2093,6 +2137,7 @@ function bindSecurityAndErgonomics() {
       }
       if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'v' && !isTeacherUser()) {
         e.preventDefault();
+        if (e.repeat) return;
         _silentAudit.pasteAttempts += 1;
         const q = getActiveQuestion();
         logBlockedPasteInstant(state.tab, q ? q.id : state.tab);
@@ -2119,6 +2164,10 @@ function bindSecurityAndErgonomics() {
         _silentAudit.programmaticInject = true;
       }
       _silentAudit.lastLen = curLen;
+      if (id === 'drAnsInput' && !(isTeacherUser() && state.teacherShowAnswer)) {
+        const q = getActiveQuestion();
+        if (q) saveDraft('dr', q.id, el.value);
+      }
     });
   });
 
@@ -2142,20 +2191,19 @@ window.addEventListener('DOMContentLoaded', () => {
 
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(ACTIVE_USER_KEY) || 'null'); } catch (e) {}
-  if (saved && saved.email) {
+  const bootTok = getIdToken();
+  if (saved && saved.email && bootTok && !isIdTokenExpiredLocally(bootTok)) {
     applyLoggedInUser(saved);
-    const tok = getIdToken();
-    if (tok && !isIdTokenExpiredLocally(tok)) {
-      loadCloudProgressByEmail(saved.email);
-      fetchHomeStudentProfile();
-      ensureModuleQuestionsLoaded('quest', false, true);
-      prefetchAllModulesInBackground();
-    } else {
-      openLoginModal('請重新驗證學校 Google 帳戶以同步最新進度。');
-    }
+    loadCloudProgressByEmail(saved.email);
+    ensureModuleQuestionsLoaded('quest', false, true);
+    prefetchAllModulesInBackground();
   } else {
+    try {
+      localStorage.removeItem(ACTIVE_USER_KEY);
+      sessionStorage.removeItem('hkdse_py_id_token');
+    } catch (e) {}
     applyLoggedInUser(null);
-    openLoginModal();
+    openLoginModal(saved && saved.email ? '登入憑證已過期，請重新驗證學校 Google 帳戶。' : '');
   }
 
   switchTab('home');

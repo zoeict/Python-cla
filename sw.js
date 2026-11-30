@@ -1,4 +1,4 @@
-const CACHE_NAME = 'python-lab-v8-11-0';
+const CACHE_NAME = 'python-lab-v8-12-0';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -57,6 +57,6 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req))
+      .catch(() => caches.match(req, { ignoreSearch: true }))
   );
 });

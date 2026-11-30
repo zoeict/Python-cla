@@ -32,7 +32,7 @@ function playError() {
 }
 
 const PY_AST_CHECKER = `
-import ast, json
+import ast, json, io, tokenize
 
 def _hkdse_check_code(code_str, forbidden_calls):
     issues = []
@@ -42,10 +42,12 @@ def _hkdse_check_code(code_str, forbidden_calls):
     except SyntaxError as e:
         return json.dumps({"syntax_error": f"第 {e.lineno} 行語法錯誤：{e.msg}", "issues": [], "ai_flags": []})
 
-    for line_no, raw_line in enumerate(code_str.splitlines(), start=1):
-        stripped = raw_line.split("#")[0]
-        if ";" in stripped and ('";"' not in stripped and "';'" not in stripped):
-            issues.append(f"第 {line_no} 行不可使用分號 ; 合併語句，請拆成獨立行。")
+    try:
+        for tok in tokenize.generate_tokens(io.StringIO(code_str).readline):
+            if tok.type == tokenize.OP and tok.string == ";":
+                issues.append(f"第 {tok.start[0]} 行不可使用分號 ; 合併語句，請拆成獨立行。")
+    except tokenize.TokenError:
+        pass
 
     for node in ast.walk(tree):
         ln = getattr(node, "lineno", "?")
@@ -202,6 +204,7 @@ async function runLiveTrace(code, stdinStr) {
     return { ok: false, error: 'Python 3 引擎載入中，請稍候數秒再試。', steps: [] };
   }
   try {
+    resetVirtualFiles();
     state.pyodide.globals.set('_tr_code', String(code || ''));
     state.pyodide.globals.set('_tr_stdin', String(stdinStr || ''));
     const pyTracer = `
@@ -251,7 +254,7 @@ json.dumps({"steps": _steps, "error": _err}, ensure_ascii=False)
 function renderPracticeMd(md) {
   if (!md) return '';
   const codeBlocks = [];
-  let text = String(md).replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+  let text = String(md).replace(/\r\n/g, '\n').replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
     const idx = codeBlocks.length;
     codeBlocks.push(`<pre class="surface-well p-3.5 t-mono text-[13px] leading-6 overflow-x-auto my-2" style="color: var(--ink-primary);">${escapeHtml(code.replace(/\n$/, ''))}</pre>`);
     return `@@CODEBLOCK_${idx}@@`;

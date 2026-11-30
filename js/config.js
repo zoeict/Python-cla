@@ -1,7 +1,7 @@
 // =========================================================================
 // PYTHON LAB v7.1 — CONFIG, CONSTANTS & GLOBAL STATE
 // =========================================================================
-const APP_VERSION = '2026.11.30-v8.11';
+const APP_VERSION = '2026.11.30-v8.12';
 
 const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxH9ECHTX-6AmQspSoqz-XTyF50q81NGJPFUzJhOvneoPaC48okmOkAn8nNQ26OmdbV/exec";
 const GOOGLE_CLIENT_ID = "13333491283-9l610elv8e5vqglneb26nq9risf8i11a.apps.googleusercontent.com";
@@ -18,13 +18,13 @@ const THEME_KEY = 'pl_v7_theme';
 const SIDEBAR_KEY = 'pl_v7_desktop_sidebar_open';
 
 function getGasUrl() {
-  try { return localStorage.getItem(GAS_URL_KEY) || GAS_WEBAPP_URL; } catch (e) { return GAS_WEBAPP_URL; }
+  return GAS_WEBAPP_URL;
 }
 function getGoogleClientId() {
-  try { return localStorage.getItem(GOOGLE_CID_KEY) || GOOGLE_CLIENT_ID; } catch (e) { return GOOGLE_CLIENT_ID; }
+  return GOOGLE_CLIENT_ID;
 }
 function getAllowedDomain() {
-  try { return localStorage.getItem(ALLOWED_DOM_KEY) || ALLOWED_DOMAIN; } catch (e) { return ALLOWED_DOMAIN; }
+  return ALLOWED_DOMAIN;
 }
 
 const LESSON_SHORT_TITLES = {

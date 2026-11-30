@@ -71,8 +71,8 @@ function decodeJwtPayload(token) {
 function isIdTokenExpiredLocally(tok) {
   if (!tok) return true;
   const info = decodeJwtPayload(tok);
-  if (info && info.exp) return (Number(info.exp) * 1000) <= (Date.now() + 15000);
-  return false;
+  if (!info || !info.exp) return true;
+  return (Number(info.exp) * 1000) <= (Date.now() + 15000);
 }
 
 async function callCloudGrader(payload) {
