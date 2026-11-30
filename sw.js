@@ -1,4 +1,4 @@
-const CACHE_NAME = 'python-lab-v8-10-0';
+const CACHE_NAME = 'python-lab-v8-11-0';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -18,7 +18,13 @@ const STATIC_ASSETS = [
   './assets/img/oei/thumbs_up.gif',
   './assets/img/oei/cheer.gif',
   './assets/img/oei/alert.gif',
-  './assets/img/oei/welcome.gif'
+  './assets/img/oei/welcome.gif',
+  './assets/img/oei/cool.gif',
+  './assets/img/oei/love.gif',
+  './assets/img/oei/run.gif',
+  './assets/img/oei/sleep.gif',
+  './assets/img/oei/dizzy.gif',
+  './assets/img/oei/angry.gif'
 ];
 
 self.addEventListener('install', (event) => {

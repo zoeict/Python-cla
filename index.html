@@ -14,7 +14,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js" defer></script>
-  <link rel="stylesheet" href="./css/styles.css?v=8.10.0" />
+  <link rel="stylesheet" href="./css/styles.css?v=8.11.0" />
 </head>
 <body>
 
@@ -74,15 +74,18 @@
             <div class="pt-1.5 mt-1 hairline-t space-y-1.5">
               <div class="px-2 t-mono" style="color: var(--ink-muted);">測試 OEI 彈出反應</div>
               <div class="grid grid-cols-3 gap-1 px-1">
-                <button type="button" onclick="MascotOEI.react('pass')" class="btn-glass px-1 py-1 t-mono">過關</button>
-                <button type="button" onclick="MascotOEI.react('research')" class="btn-glass px-1 py-1 t-mono">研究中</button>
-                <button type="button" onclick="MascotOEI.react('peek')" class="btn-glass px-1 py-1 t-mono">探頭</button>
+                <button type="button" onclick="MascotOEI.react('eureka')" class="btn-glass px-1 py-1 t-mono">過關</button>
+                <button type="button" onclick="MascotOEI.react('cool')" class="btn-glass px-1 py-1 t-mono">黑超</button>
+                <button type="button" onclick="MascotOEI.react('lesson_clear')" class="btn-glass px-1 py-1 t-mono">心心眼</button>
                 <button type="button" onclick="MascotOEI.react('run_ok')" class="btn-glass px-1 py-1 t-mono">讚好</button>
+                <button type="button" onclick="MascotOEI.react('run')" class="btn-glass px-1 py-1 t-mono">跑步</button>
+                <button type="button" onclick="MascotOEI.react('research')" class="btn-glass px-1 py-1 t-mono">研究中</button>
+                <button type="button" onclick="MascotOEI.react('hint')" class="btn-glass px-1 py-1 t-mono">探頭</button>
+                <button type="button" onclick="MascotOEI.react('sleep')" class="btn-glass px-1 py-1 t-mono">瞓覺</button>
                 <button type="button" onclick="MascotOEI.react('wrong')" class="btn-glass px-1 py-1 t-mono">打氣</button>
+                <button type="button" onclick="MascotOEI.react('ast_warn')" class="btn-glass px-1 py-1 t-mono">龍捲風</button>
+                <button type="button" onclick="MascotOEI.react('paste_block')" class="btn-glass px-1 py-1 t-mono">生氣</button>
                 <button type="button" onclick="MascotOEI.react('alert')" class="btn-glass px-1 py-1 t-mono">提醒</button>
-                <button type="button" onclick="MascotOEI.react('ast_warn')" class="btn-glass px-1 py-1 t-mono">語法</button>
-                <button type="button" onclick="MascotOEI.react('paste_block')" class="btn-glass px-1 py-1 t-mono">防貼上</button>
-                <button type="button" onclick="MascotOEI.react('welcome')" class="btn-glass px-1 py-1 t-mono">歡迎</button>
               </div>
             </div>
 
@@ -759,13 +762,13 @@
   </div>
 
   <!-- MODULAR SCRIPTS -->
-  <script src="./js/data-curriculum.js?v=8.10.0" defer></script>
-  <script src="./js/data-practice.js?v=8.10.0" defer></script>
-  <script src="./js/config.js?v=8.10.0" defer></script>
-  <script src="./js/api.js?v=8.10.0" defer></script>
-  <script src="./js/pyodide-engine.js?v=8.10.0" defer></script>
-  <script src="./js/fx-crystal-badge.js?v=8.10.0" defer></script>
-  <script src="./js/mascot-oei.js?v=8.10.0" defer></script>
-  <script src="./js/ui-app.js?v=8.10.0" defer></script>
+  <script src="./js/data-curriculum.js?v=8.11.0" defer></script>
+  <script src="./js/data-practice.js?v=8.11.0" defer></script>
+  <script src="./js/config.js?v=8.11.0" defer></script>
+  <script src="./js/api.js?v=8.11.0" defer></script>
+  <script src="./js/pyodide-engine.js?v=8.11.0" defer></script>
+  <script src="./js/fx-crystal-badge.js?v=8.11.0" defer></script>
+  <script src="./js/mascot-oei.js?v=8.11.0" defer></script>
+  <script src="./js/ui-app.js?v=8.11.0" defer></script>
 </body>
 </html>

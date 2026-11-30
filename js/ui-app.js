@@ -1390,7 +1390,7 @@ async function runCode(isSubmit) {
   if (!isSubmit) {
     outEl.textContent = '執行中...';
     setBadge('執行中', 'info');
-    if (window.MascotOEI) window.MascotOEI.react('research', '正在執行你嘅 Python 程式，請稍候...', 8000);
+    if (window.MascotOEI) window.MascotOEI.react('run', '全速執行你嘅 Python 程式中，請稍候...', 8000);
     const res = await runPythonCode(code, stdinVal, isTb ? '' : (q.checkFile || ''));
     outEl.textContent = res.ok ? (res.output || '（執行成功，無輸出）') : `執行錯誤：${res.error}`;
     setBadge(res.ok ? '執行完成' : '執行錯誤', res.ok ? 'info' : 'err');
@@ -1411,7 +1411,7 @@ async function runCode(isSubmit) {
   state.attempts[q.id] = (state.attempts[q.id] || 0) + 1;
   outEl.textContent = '正在執行測試並連線雲端批改...';
   setBadge('批改中', 'info');
-  if (window.MascotOEI) window.MascotOEI.react('research', '正在測試同連線雲端批改，請稍候...', 12000);
+  if (window.MascotOEI) window.MascotOEI.react('run', '全速跑測試同連線雲端批改中，請稍候...', 12000);
 
   const submitBtn = document.getElementById('submitCodeBtn');
   if (submitBtn) submitBtn.disabled = true;
@@ -1582,7 +1582,7 @@ async function submitDqUnified() {
   fb.style.background = 'var(--accent-cyan-soft)';
   fb.style.color = 'var(--accent-cyan-ink)';
   fb.textContent = '正在雲端核對答案...';
-  if (window.MascotOEI) window.MascotOEI.react('research', '正在雲端核對你嘅選項，請稍候...', 10000);
+  if (window.MascotOEI) window.MascotOEI.react('run', '奔跑傳送答案去雲端核對中...', 10000);
 
   const beforeCleared = getChapterStats(q.ch).cleared;
 
@@ -1683,7 +1683,7 @@ async function submitDryRunFindOut() {
   fb.style.background = 'var(--accent-cyan-soft)';
   fb.style.color = 'var(--accent-cyan-ink)';
   fb.textContent = '正在雲端核對輸出...';
-  if (window.MascotOEI) window.MascotOEI.react('research', '正在核對你嘅空運行輸出...', 10000);
+  if (window.MascotOEI) window.MascotOEI.react('run', '全速核對你嘅空運行輸出中...', 10000);
 
   const beforeCleared = getChapterStats(q.ch).cleared;
 
@@ -1808,7 +1808,7 @@ async function submitExtraAnswer() {
   fb.style.background = 'var(--accent-cyan-soft)';
   fb.style.color = 'var(--accent-cyan-ink)';
   fb.textContent = '雲端批改中...';
-  if (window.MascotOEI) window.MascotOEI.react('research', '正在分析你嘅答案，請稍候...', 10000);
+  if (window.MascotOEI) window.MascotOEI.react('run', '全速批改你嘅答案中，請稍候...', 10000);
 
   try {
     const res = await callCloudGrader({
