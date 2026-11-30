@@ -213,7 +213,10 @@ async function handleGoogleCredentialResponse(response) {
   showToast(`歡迎回來，${cleanName}`);
   if (window.MascotOEI) window.MascotOEI.react('welcome', `哈囉 ${cleanName}！一齊開始寫 Python！`);
 
-  await loadCloudProgressByEmail(email);
+  await Promise.all([
+    loadCloudProgressByEmail(email),
+    fetchAppConfig()
+  ]);
   fetchHomeStudentProfile();
   fetchHomeLeaderboard();
   ensureModuleQuestionsLoaded('quest', false, true);
@@ -234,6 +237,7 @@ function applyLoggedInUser(stu) {
   if (tWrap) tWrap.classList.toggle('hidden', !isT);
   const tProfBar = document.getElementById('homeTeacherProfileBar');
   if (tProfBar) tProfBar.classList.toggle('hidden', !isT);
+  document.getElementById('sw-unlockTerm2')?.classList.toggle('is-on', Boolean(state.term2OpenByTeacher));
 }
 
 function signOutUser() {
@@ -249,7 +253,6 @@ function signOutUser() {
   practiceState.done = {};
   practiceState.attempts = {};
   state.teacherShowAnswer = false;
-  state.term2OpenByTeacher = false;
   state.teacherAnsCache = {};
   state.teacherProfilesMap = null;
   state.selectedTargetEmail = '';
@@ -272,7 +275,6 @@ function signOutUser() {
   } catch (e) {}
 
   document.getElementById('sw-showAnswer')?.classList.remove('is-on');
-  document.getElementById('sw-unlockTerm2')?.classList.remove('is-on');
   applyLoggedInUser(null);
   renderHomeProfile({ hasGrades: false, grades: {} });
   updateProgrammingRadar({}, {}, {});
@@ -1255,7 +1257,7 @@ async function toggleDryRun() {
   document.getElementById('dryRunCard').classList.toggle('hidden', !state.dryRunVisible);
   document.getElementById('dryRunToggleBtn').classList.toggle('is-cyan', state.dryRunVisible);
   if (state.dryRunVisible) {
-    if (window.MascotOEI) window.MascotOEI.react('hint', '一齊用 Dry-Run 逐行追蹤變數變化！');
+    if (window.MascotOEI) window.MascotOEI.react('dry_run');
     await refreshDryRunTrace();
   } else {
     stopDryRunAuto();
@@ -1388,6 +1390,7 @@ async function runCode(isSubmit) {
   if (!isSubmit) {
     outEl.textContent = '執行中...';
     setBadge('執行中', 'info');
+    if (window.MascotOEI) window.MascotOEI.react('research', '正在執行你嘅 Python 程式，請稍候...', 8000);
     const res = await runPythonCode(code, stdinVal, isTb ? '' : (q.checkFile || ''));
     outEl.textContent = res.ok ? (res.output || '（執行成功，無輸出）') : `執行錯誤：${res.error}`;
     setBadge(res.ok ? '執行完成' : '執行錯誤', res.ok ? 'info' : 'err');
@@ -1395,13 +1398,20 @@ async function runCode(isSubmit) {
       document.getElementById('diffActual').textContent = res.ok ? res.output : res.error;
     }
     if (state.dryRunVisible) refreshDryRunTrace();
-    if (res.ok) { playTone(520, 0.05); if (window.MascotOEI) window.MascotOEI.react('run_ok'); } else { playError(); if (window.MascotOEI) window.MascotOEI.react('wrong', '程式執行出錯，睇下錯誤訊息再改改！'); }
+    if (res.ok) {
+      playTone(520, 0.05);
+      if (window.MascotOEI) window.MascotOEI.react('run_ok');
+    } else {
+      playError();
+      if (window.MascotOEI) window.MascotOEI.react('alert', '程式執行出錯，睇下錯誤訊息再改改！');
+    }
     return;
   }
 
   state.attempts[q.id] = (state.attempts[q.id] || 0) + 1;
   outEl.textContent = '正在執行測試並連線雲端批改...';
   setBadge('批改中', 'info');
+  if (window.MascotOEI) window.MascotOEI.react('research', '正在測試同連線雲端批改，請稍候...', 12000);
 
   const submitBtn = document.getElementById('submitCodeBtn');
   if (submitBtn) submitBtn.disabled = true;
@@ -1466,6 +1476,7 @@ async function runCode(isSubmit) {
       setBadge('連線異常', 'err');
       outEl.textContent = cloudRes.message || '雲端批改失敗';
       playError();
+      if (window.MascotOEI) window.MascotOEI.react('alert', cloudRes.message || '雲端連線異常，請稍後再試。');
       return;
     }
     outEl.textContent = (cloudRes.details || []).map((d) =>
@@ -1571,6 +1582,7 @@ async function submitDqUnified() {
   fb.style.background = 'var(--accent-cyan-soft)';
   fb.style.color = 'var(--accent-cyan-ink)';
   fb.textContent = '正在雲端核對答案...';
+  if (window.MascotOEI) window.MascotOEI.react('research', '正在雲端核對你嘅選項，請稍候...', 10000);
 
   const beforeCleared = getChapterStats(q.ch).cleared;
 
@@ -1671,6 +1683,7 @@ async function submitDryRunFindOut() {
   fb.style.background = 'var(--accent-cyan-soft)';
   fb.style.color = 'var(--accent-cyan-ink)';
   fb.textContent = '正在雲端核對輸出...';
+  if (window.MascotOEI) window.MascotOEI.react('research', '正在核對你嘅空運行輸出...', 10000);
 
   const beforeCleared = getChapterStats(q.ch).cleared;
 
@@ -1798,6 +1811,7 @@ async function submitExtraAnswer() {
   fb.style.background = 'var(--accent-cyan-soft)';
   fb.style.color = 'var(--accent-cyan-ink)';
   fb.textContent = '雲端批改中...';
+  if (window.MascotOEI) window.MascotOEI.react('research', '正在分析你嘅答案，請稍候...', 10000);
 
   try {
     const res = await callCloudGrader({
@@ -1811,6 +1825,7 @@ async function submitExtraAnswer() {
       fb.style.color = 'var(--accent-err)';
       fb.textContent = (res && res.message) || '雲端批改失敗';
       playError();
+      if (window.MascotOEI) window.MascotOEI.react('alert', (res && res.message) || '連線出咗少少問題，請再試一次。');
       return;
     }
     if (res.passed) {

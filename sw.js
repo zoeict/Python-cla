@@ -1,4 +1,4 @@
-const CACHE_NAME = 'python-lab-v8-6-0';
+const CACHE_NAME = 'python-lab-v8-9-0';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -7,12 +7,18 @@ const STATIC_ASSETS = [
   './js/api.js',
   './js/pyodide-engine.js',
   './js/fx-crystal-badge.js',
-  './js/fx-3d-cards.js',
   './js/mascot-oei.js',
   './js/ui-app.js',
   './js/data-curriculum.js',
   './js/data-practice.js',
-  './manifest.json'
+  './manifest.json',
+  './assets/img/oei/eureka.gif',
+  './assets/img/oei/research.gif',
+  './assets/img/oei/peek.gif',
+  './assets/img/oei/thumbs_up.gif',
+  './assets/img/oei/cheer.gif',
+  './assets/img/oei/alert.gif',
+  './assets/img/oei/welcome.gif'
 ];
 
 self.addEventListener('install', (event) => {

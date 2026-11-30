@@ -56,8 +56,13 @@
     if (titleEl) titleEl.textContent = title;
     if (subEl) subEl.textContent = subtitle;
 
+    // Single-GIF-per-screen guard: hide floating mascot before showing modal GIF
+    if (window.MascotOEI && typeof window.MascotOEI.hide === 'function') {
+      window.MascotOEI.hide();
+    }
     if (oeiImg) {
-      oeiImg.src = './assets/img/oei/like.gif';
+      oeiImg.src = './assets/img/oei/eureka.gif';
+      oeiImg.alt = '吉祥物 OEI：靈光一閃慶祝過關';
     }
 
     const spHost = document.getElementById('cbSparkles');

@@ -298,11 +298,23 @@ async function fetchTeacherAnswer(kind, id) {
 }
 
 async function fetchAppConfig() {
+  const prevOpen = Boolean(state.term2OpenByTeacher);
   const res = await callCloudGrader({ action: 'getAppConfig' });
   if (res && res.status === 'ok') {
-    state.term2OpenByTeacher = Boolean(res.term2Unlocked);
+    const nextOpen = Boolean(res.term2Unlocked);
+    state.term2OpenByTeacher = nextOpen;
     const sw = document.getElementById('sw-unlockTerm2');
-    if (sw) sw.classList.toggle('is-on', state.term2OpenByTeacher);
+    if (sw) sw.classList.toggle('is-on', nextOpen);
+    if (prevOpen !== nextOpen) {
+      if (typeof syncHomeProgress === 'function') syncHomeProgress();
+      if (state.tab === 'graded') {
+        if (typeof renderCatalogIntoTargets === 'function') renderCatalogIntoTargets();
+        if (typeof renderPractice === 'function') renderPractice();
+      }
+      if (state.student && _v7LoadedModules.quest) {
+        ensureModuleQuestionsLoaded('quest', true, true);
+      }
+    }
   }
 }
 

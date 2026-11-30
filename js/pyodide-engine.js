@@ -327,9 +327,9 @@ _outs = []
 _errs = []
 for _sin in _stdins:
     with open("data.txt", "w", encoding="utf-8") as _df:
-        _df.write("10/06#Rainy\n11/06#Cloudy\n12/06#Sunny\n")
+        _df.write("10/06#Rainy" + chr(10) + "11/06#Cloudy" + chr(10) + "12/06#Sunny" + chr(10))
     with open("out.txt", "w", encoding="utf-8") as _of:
-        _of.write("Today is Monday.\n")
+        _of.write("Today is Monday." + chr(10))
     if _batch_check_file and _batch_check_file not in ("data.txt", "out.txt") and _os.path.exists(_batch_check_file):
         try: _os.remove(_batch_check_file)
         except Exception: pass
