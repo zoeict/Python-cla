@@ -1,4 +1,4 @@
-const CACHE_NAME = 'python-lab-v8-13-0';
+const CACHE_NAME = 'python-lab-v8-14-0';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const STATIC_ASSETS = [
   './js/data-curriculum.js',
   './js/data-practice.js',
   './manifest.json',
+  './assets/img/oei/oei-0.webp',
   './assets/img/oei/eureka.gif',
   './assets/img/oei/research.gif',
   './assets/img/oei/peek.gif',

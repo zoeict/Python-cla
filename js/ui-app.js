@@ -670,14 +670,15 @@ async function onTeacherSelectStudent(email) {
   }
   const idToken = getIdToken();
   if (!idToken) return;
-  const res = await callCloudGrader({ action: 'load_progress', idToken, targetEmail: state.selectedTargetEmail });
+  const targetEm = state.selectedTargetEmail;
+  const res = await callCloudGrader({ action: 'load_progress', idToken, targetEmail: targetEm });
   if (res && (res.status === 'success' || res.status === 'ok' || res.ok) && res.progress) {
-    _teacherStudentProgCache[state.selectedTargetEmail] = {
+    _teacherStudentProgCache[targetEm] = {
       completed: res.progress.completed || {},
       tbDone: res.progress.tbDone || {},
       practiceDone: res.progress.practiceDone || {}
     };
-    if (state.selectedTargetEmail === key) {
+    if (state.selectedTargetEmail === targetEm) {
       updateProgrammingRadar(res.progress.completed || {}, res.progress.tbDone || {}, res.progress.practiceDone || {});
     }
   }
@@ -771,6 +772,7 @@ async function switchTab(tabName) {
   if (!_v7LoadedModules[mod]) {
     showPracticeLoadingState();
     await ensureModuleQuestionsLoaded(mod, false, false);
+    if (state.tab !== tabName) return;
   }
 
   // Always jump to first uncompleted question if user hasn't manually picked one yet
@@ -1359,7 +1361,10 @@ function renderDryRunTable() {
 async function runCode(isSubmit) {
   const q = getActiveQuestion();
   if (!q) return;
-  const isTb = state.tab === 'textbook';
+  const reqTab = state.tab;
+  const reqQId = q.id;
+  const isSameCodeView = () => state.tab === reqTab && getActiveQuestion()?.id === reqQId;
+  const isTb = reqTab === 'textbook';
   const code = document.getElementById('codeEditor').value;
   const stdinVal = document.getElementById('stdinInput').value;
   const outEl = document.getElementById('stdoutOutput');
@@ -1464,6 +1469,11 @@ async function runCode(isSubmit) {
     });
     state.lastPasteBlocked = false;
     applyAuthoritativeGradeResult(cloudRes);
+    if (cloudRes && cloudRes.status === 'ok' && cloudRes.passed) {
+      tbState.done[q.id] = true;
+      state.passedCode[q.id] = code;
+    }
+    if (!isSameCodeView()) { refreshPracticeBadgesOnly(); return; }
     if (!cloudRes || cloudRes.status !== 'ok') {
       setBadge('連線異常', 'err');
       outEl.textContent = (cloudRes && cloudRes.message) || '雲端批改失敗，請稍後再試。';
@@ -1512,7 +1522,12 @@ async function runCode(isSubmit) {
     });
     state.lastPasteBlocked = false;
     applyAuthoritativeGradeResult(cloudRes);
-    if (cloudRes.status !== 'ok') {
+    if (cloudRes && cloudRes.status === 'ok' && cloudRes.passed) {
+      state.completed[q.id] = true;
+      state.passedCode[q.id] = code;
+    }
+    if (!isSameCodeView()) { refreshPracticeBadgesOnly(); return; }
+    if (!cloudRes || cloudRes.status !== 'ok') {
       setBadge('連線異常', 'err');
       outEl.textContent = cloudRes.message || '雲端批改失敗';
       playError();
@@ -1570,6 +1585,8 @@ async function renderDebugQuiz(q) {
 
   let teachAns = null;
   if (isTeacherUser() && state.teacherShowAnswer) {
+    document.getElementById('dqOptsA').innerHTML = '<div class="t-mono py-2" style="color: var(--ink-muted);">載入老師答案中...</div>';
+    if (_dqHasPartB) document.getElementById('dqOptsB').innerHTML = '';
     const res = await fetchTeacherAnswer('level', q.id);
     const curQ = getActiveQuestion();
     if (!curQ || curQ.id !== q.id) return;
@@ -1659,9 +1676,15 @@ async function submitDqUnified() {
     }
 
     applyAuthoritativeGradeResult(res);
-
     if (res && res.status === 'ok' && res.passed) {
       state.completed[q.id] = true;
+    }
+    if (state.tab !== 'graded' || getActiveQuestion()?.id !== q.id) { refreshPracticeBadgesOnly(); return; }
+    if (res && res.status === 'ok' && res.passed) {
+    }
+    if (state.tab !== 'graded' || getActiveQuestion()?.id !== q.id) { refreshPracticeBadgesOnly(); return; }
+
+    if (res && res.status === 'ok' && res.passed) {
       document.getElementById('dqPassedBadge').classList.remove('hidden');
       document.getElementById('dqNextBtn')?.classList.remove('hidden');
       const notes = [res.debugAns, res.compareAns].filter(Boolean).join('\n');
@@ -1788,6 +1811,7 @@ async function renderExtraQuestion(q) {
   let teachAns = null;
   const expBox = document.getElementById('mcqExplanationBox');
   if (showTeach) {
+    document.getElementById('mcqOptionsGrid').innerHTML = '<div class="t-mono py-2" style="color: var(--ink-muted);">載入老師答案中...</div>';
     const res = await fetchTeacherAnswer('practice', q.id);
     const curQ = getActiveQuestion();
     if (!curQ || curQ.id !== q.id) return;
@@ -1855,7 +1879,9 @@ async function submitExtraAnswer() {
     payload = { action: 'grade', kind: q.mode === 'output' ? 'practice_output' : 'practice_short', id: q.id, userAns: val };
   }
 
+  const exBtn = document.getElementById('extraSubmitBtn');
   state.extraBusy = true;
+  if (exBtn) { exBtn.disabled = true; const sp = exBtn.querySelector('span'); if (sp) sp.textContent = '批改中...'; }
   fb.classList.remove('hidden');
   fb.style.background = 'var(--accent-cyan-soft)';
   fb.style.color = 'var(--accent-cyan-ink)';
@@ -1882,6 +1908,10 @@ async function submitExtraAnswer() {
       }
     });
     applyAuthoritativeGradeResult(res);
+    if (res && res.status === 'ok' && res.passed) {
+      practiceState.done[q.id] = true;
+    }
+    if (state.tab !== 'extra' || getActiveQuestion()?.id !== q.id) { refreshPracticeBadgesOnly(); return; }
     if (!res || res.status !== 'ok') {
       fb.style.background = 'var(--accent-err-soft)';
       fb.style.color = 'var(--accent-err)';
@@ -1907,6 +1937,7 @@ async function submitExtraAnswer() {
     }
   } finally {
     state.extraBusy = false;
+    if (exBtn) { exBtn.disabled = false; const sp = exBtn.querySelector('span'); if (sp) sp.textContent = '提交批改'; }
   }
 }
 

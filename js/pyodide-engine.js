@@ -169,7 +169,7 @@ try:
     _sys.settrace(_loop_guard)
     with contextlib.redirect_stdout(_buf):
         exec(compile(_user_code, "<student.py>", "exec"), _ns)
-except Exception as e:
+except (Exception, SystemExit) as e:
     _err = f"{type(e).__name__}: {e}"
 finally:
     _sys.settrace(None)
@@ -236,7 +236,7 @@ try:
     sys.settrace(_tracer)
     with contextlib.redirect_stdout(_buf):
         exec(compile(_tr_code, "<trace.py>", "exec"), _ns)
-except Exception as e:
+except (Exception, SystemExit) as e:
     _err = f"{type(e).__name__}: {e}"
 finally:
     sys.settrace(None)
@@ -326,8 +326,13 @@ async function runPythonBatchTests(code, tests, checkFile = '') {
     state.pyodide.globals.set('_batch_init_out', 'Today is Monday.\n');
     const batchPy = `
 import io, os as _os, sys as _sys, time as _time, json as _json, contextlib
-_compiled = compile(_batch_code, "<student.py>", "exec")
 _stdins = _json.loads(_batch_stdins_json)
+_compiled = None
+_compile_err = ""
+try:
+    _compiled = compile(_batch_code, "<student.py>", "exec")
+except Exception as _ce:
+    _compile_err = f"{type(_ce).__name__}: {_ce}" 
 _outs = []
 _errs = []
 for _sin in _stdins:
@@ -361,11 +366,13 @@ for _sin in _stdins:
                 raise RuntimeError("程式執行步數超過安全上限（疑似無限循環），已自動中止！")
         return _guard
     try:
+        if _compile_err:
+            raise SyntaxError(_compile_err)
         _ns = {"__name__": "__main__", "input": _fake_input}
         _sys.settrace(_guard)
         with contextlib.redirect_stdout(_buf):
             exec(_compiled, _ns)
-    except Exception as _e:
+    except (Exception, SystemExit) as _e:
         _err = f"{type(_e).__name__}: {_e}"
     finally:
         _sys.settrace(None)
