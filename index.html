@@ -6,7 +6,10 @@
   <meta name="theme-color" content="#111111" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Python Lab" />
   <title>Python Lab</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/img/icons/favicon-32x32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/img/icons/apple-touch-icon.png" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -14,12 +17,12 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js" defer></script>
-  <link rel="stylesheet" href="./css/styles.css?v=8.18.0" />
+  <link rel="stylesheet" href="./css/styles.css?v=8.13.0" />
 </head>
 <body>
 
   <!-- FIXED TOP APP SHELL (NO USER NAME IN HEADER) -->
-  <header class="sticky top-0 z-40 hairline-b" style="background: var(--bg-glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); padding-top: env(safe-area-inset-top, 0px);">
+  <header class="sticky top-0 z-40 hairline-b" style="background: var(--bg-glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);">
     <div class="mx-auto max-w-[1380px] px-3.5 sm:px-5 h-14 flex items-center justify-between gap-3">
       <button type="button" onclick="switchTab('home')" class="flex items-center gap-2.5 bg-transparent border-0 p-0 cursor-pointer text-left shrink-0">
         <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
@@ -99,7 +102,7 @@
   </header>
 
   <!-- MAIN CONTENT SHELL -->
-  <main class="mx-auto max-w-[1380px] px-3.5 sm:px-5 pt-4 pb-28 sm:pt-5 md:pb-6">
+  <main class="mx-auto max-w-[1380px] px-3.5 sm:px-5 py-4 sm:py-5">
 
     <!-- ==========================================================
          TAB 1: 首頁
@@ -378,7 +381,7 @@
                 <h3 class="t-body font-bold m-0">總分榜</h3>
                 <span class="t-mono px-2.5 py-0.5 rounded-full font-bold shrink-0" style="background: #E6FF00; color: #111111;">TOP 5</span>
               </div>
-              <div id="lbOverallBody"><div class="py-5 text-center t-mono" style="color: var(--ink-muted);">請先登入學校帳戶查看排行榜</div></div>
+              <div id="lbOverallBody"><div class="py-5 text-center t-mono" style="color: var(--ink-muted);">載入中...</div></div>
             </div>
             <div id="lbOverallMy" class="hidden pt-2 mt-1 t-mono font-semibold" style="color: var(--accent-cyan-ink);"></div>
           </div>
@@ -389,7 +392,7 @@
                 <h3 class="t-body font-bold m-0">自學分榜</h3>
                 <span class="t-mono px-2.5 py-0.5 rounded-full font-bold shrink-0" style="background: var(--accent-mint-soft); color: var(--accent-mint-ink);">TOP 5</span>
               </div>
-              <div id="lbSelfBody"><div class="py-5 text-center t-mono" style="color: var(--ink-muted);">請先登入學校帳戶查看排行榜</div></div>
+              <div id="lbSelfBody"><div class="py-5 text-center t-mono" style="color: var(--ink-muted);">載入中...</div></div>
             </div>
             <div id="lbSelfMy" class="hidden pt-2 mt-1 t-mono font-semibold" style="color: var(--accent-mint-ink);"></div>
           </div>
@@ -644,17 +647,8 @@
 
               <div id="mcqOptionsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
 
-              <div id="extraShortWrap" class="hidden space-y-2.5">
-                <div id="extraPyToolbar" class="hidden flex flex-wrap items-center justify-between gap-2">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="t-mono px-2 py-0.5 rounded-full font-semibold" style="background: var(--accent-cyan-soft); color: var(--accent-cyan-ink);">Pyodide 實跑模式</span>
-                    <button type="button" onclick="insertExtraPyCode('    ')" class="btn-glass px-2.5 py-1 t-mono">Tab</button>
-                    <button type="button" id="extraLoadSkeletonBtn" onclick="loadExtraPySkeleton()" class="hidden btn-glass px-2.5 py-1 t-mono">載入題目骨架</button>
-                  </div>
-                  <button type="button" id="extraRunPyBtn" onclick="runExtraPyTest()" class="btn-glass px-3 py-1 t-mono font-semibold" style="color: var(--accent-cyan-ink);">▶ 執行測試</button>
-                </div>
-                <textarea id="extraShortInput" rows="6" spellcheck="false" autocomplete="off" placeholder="請親手輸入答案（已啟用防貼上保護）..." class="w-full surface-well p-3.5 t-mono outline-none" style="color: var(--ink-primary);"></textarea>
-                <pre id="extraPyOutput" class="hidden surface-well p-3 t-mono text-[12.5px] whitespace-pre-wrap m-0 overflow-x-auto" style="color: var(--ink-primary);"></pre>
+              <div id="extraShortWrap" class="hidden space-y-2">
+                <textarea id="extraShortInput" rows="4" spellcheck="false" autocomplete="off" placeholder="請親手輸入答案（已啟用防貼上保護）..." class="w-full surface-well p-3.5 t-mono outline-none" style="color: var(--ink-primary);"></textarea>
               </div>
 
               <div id="mcqExplanationBox" class="hidden p-3.5 rounded-xl space-y-1.5" style="background: var(--accent-mint-soft); border: 1px solid var(--accent-mint);">
@@ -667,7 +661,7 @@
               <div class="pt-3 hairline-t flex flex-wrap items-center justify-between gap-2.5">
                 <div class="flex items-center gap-2 ml-auto">
                   <button type="button" onclick="stepQuestion(1)" class="btn-glass py-2 px-4">下一題 →</button>
-                  <button type="button" id="extraSubmitBtn" onclick="submitExtraAnswer()" class="btn-cta px-5 py-2"><span>提交批改</span><span class="cta-arrow">→</span></button>
+                  <button type="button" onclick="submitExtraAnswer()" class="btn-cta px-5 py-2"><span>提交批改</span><span class="cta-arrow">→</span></button>
                 </div>
               </div>
             </div>
@@ -738,7 +732,7 @@
         <div class="cb-stage">
           <div class="cb-stage-glow"></div>
           <div id="cbSparkles" class="cb-sparkles"></div>
-          <img id="cbOeiGif" src="./assets/img/oei/love.gif" alt="吉祥物 OEI：心心眼慶祝過關" class="cb-oei-gif" />
+          <img id="cbOeiGif" src="./assets/img/oei/eureka.gif" alt="吉祥物 OEI：靈光一閃慶祝過關" class="cb-oei-gif" />
         </div>
         <h3 id="cbTitle" class="t-title m-0" style="color: #FFFFFF; font-size: 19px;">完成第 1 課全部題目</h3>
         <p id="cbSubtitle" class="t-ctrl m-0" style="color: #D4D4D8;">做得好！繼續挑戰下一關！</p>
@@ -771,13 +765,13 @@
   </div>
 
   <!-- MODULAR SCRIPTS -->
-  <script src="./js/data-curriculum.js?v=8.18.0" defer></script>
-  <script src="./js/data-practice.js?v=8.18.0" defer></script>
-  <script src="./js/config.js?v=8.18.0" defer></script>
-  <script src="./js/api.js?v=8.18.0" defer></script>
-  <script src="./js/pyodide-engine.js?v=8.18.0" defer></script>
-  <script src="./js/fx-crystal-badge.js?v=8.18.0" defer></script>
-  <script src="./js/mascot-oei.js?v=8.18.0" defer></script>
-  <script src="./js/ui-app.js?v=8.18.0" defer></script>
+  <script src="./js/data-curriculum.js?v=8.13.0" defer></script>
+  <script src="./js/data-practice.js?v=8.13.0" defer></script>
+  <script src="./js/config.js?v=8.13.0" defer></script>
+  <script src="./js/api.js?v=8.13.0" defer></script>
+  <script src="./js/pyodide-engine.js?v=8.13.0" defer></script>
+  <script src="./js/fx-crystal-badge.js?v=8.13.0" defer></script>
+  <script src="./js/mascot-oei.js?v=8.13.0" defer></script>
+  <script src="./js/ui-app.js?v=8.13.0" defer></script>
 </body>
 </html>
