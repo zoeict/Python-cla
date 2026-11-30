@@ -1734,10 +1734,7 @@ async function renderExtraQuestion(q) {
   document.getElementById('mcqPassedBadge').classList.toggle('hidden', !passed);
   document.getElementById('mcqSubMeta').textContent = `${q.subTitle ? shortenCatalogTitle(q.subTitle) : (q.subCode || '')} · ${subDone}/${subItems.length}`;
 
-  const extraCodeHtml = (q.code && String(q.code).trim())
-    ? `<pre class="editor-shell p-4 code-mono text-[13px] leading-6 overflow-x-auto m-0">${escapeHtml(String(q.code).replace(/\n$/, ''))}</pre>`
-    : '';
-  document.getElementById('mcqStemWrap').innerHTML = extraCodeHtml + renderPracticeMd(q.stem || '');
+  document.getElementById('mcqStemWrap').innerHTML = renderPracticeMd(q.stem || '');
 
   let teachAns = null;
   const expBox = document.getElementById('mcqExplanationBox');
