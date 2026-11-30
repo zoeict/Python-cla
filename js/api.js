@@ -81,6 +81,12 @@ async function callCloudGrader(payload) {
 
   const isGradeReq = payload && (payload.action === 'grade' || payload.action === 'submit_and_grade');
   const idToken = payload.idToken || getIdToken();
+  const isPublicAction = payload && (payload.action === 'getAppConfig' || payload.action === 'getLeaderboard');
+  if (!isPublicAction && idToken && isIdTokenExpiredLocally(idToken)) {
+    const expMsg = 'Google 登入憑證已過期，請重新登入以繼續同步進度（本地作答已保留）。';
+    if (typeof promptReloginModal === 'function') promptReloginModal(expMsg);
+    return { status: 'error', expired: true, message: expMsg };
+  }
 
   const graderPayload = {
     ...payload,
@@ -189,7 +195,12 @@ function _hydrateLoadedModule(mod, items) {
 async function ensureModuleQuestionsLoaded(mod, forceReload = false, silent = false) {
   if (!forceReload && _v7LoadedModules[mod]) return true;
   const token = getIdToken();
-  if (!token || isIdTokenExpiredLocally(token)) return false;
+  if (!token || isIdTokenExpiredLocally(token)) {
+    if (!silent && state.student && typeof promptReloginModal === 'function') {
+      promptReloginModal('Google 登入憑證已過期，請重新登入以載入題庫。');
+    }
+    return false;
+  }
 
   if (!forceReload) {
     try {

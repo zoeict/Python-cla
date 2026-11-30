@@ -1893,3 +1893,51 @@ html[data-theme="dark"] .kpi-tile.is-primary {
   padding: 8px 22px !important;
   font-size: 13px !important;
 }
+
+
+/* ============================================================
+   v8.16 MOBILE TOP/BOTTOM SAFE-AREA & CLEAN 1-6 CHIP TOOLBAR
+   ============================================================ */
+html {
+  scroll-padding-top: 76px;
+  scroll-padding-bottom: 108px;
+}
+
+@media (max-width: 767px) {
+  main {
+    padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #toastBox {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #oeiMascotStage {
+    bottom: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 12px !important;
+  }
+}
+
+@media (max-width: 639px) {
+  .practice-toolbar .ptb-row-1 {
+    flex-wrap: wrap !important;
+    justify-content: space-between !important;
+    row-gap: 8px;
+  }
+  .practice-toolbar .ptb-mid-scroll {
+    order: 3;
+    flex: 1 0 100% !important;
+    width: 100% !important;
+    padding-top: 6px;
+    border-top: 1px solid var(--hairline);
+  }
+  .practice-toolbar .ptb-mid-scroll .q-chip-row {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .q-num-chip {
+    min-width: 34px !important;
+    height: 30px !important;
+    padding: 0 8px !important;
+    font-size: 13px !important;
+  }
+}

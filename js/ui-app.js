@@ -961,7 +961,7 @@ function renderSegmentedQuestionNav(list, activeId, autoSyncPage = true) {
     rangeEl?.classList.add('hidden');
     row2El.classList.add('hidden');
     inlineEl.classList.remove('hidden');
-    inlineEl.innerHTML = list.map((q) => {
+    inlineEl.innerHTML = list.map((q, idx) => {
       const isAct = q.id === activeId;
       const passed = isItemPassed(q);
       const locked = !isChapterUnlocked(q.ch);
@@ -969,7 +969,8 @@ function renderSegmentedQuestionNav(list, activeId, autoSyncPage = true) {
       if (locked) cls.push('is-locked');
       if (isAct) cls.push('is-active');
       else if (passed) cls.push('is-passed');
-      return `<button type="button" class="${cls.join(' ')}" data-qid="${escapeHtml(q.id)}" onclick="selectQuestion(this.dataset.qid, true)">${escapeHtml(q.id)}${locked ? ' 🔒' : ''}</button>`;
+      const label = String(idx + 1);
+      return `<button type="button" title="${escapeHtml(q.id)}" aria-label="${escapeHtml(q.id)}" class="${cls.join(' ')}" data-qid="${escapeHtml(q.id)}" onclick="selectQuestion(this.dataset.qid, true)">${escapeHtml(label)}${locked ? '🔒' : ''}</button>`;
     }).join('');
     return;
   }
@@ -1413,6 +1414,7 @@ async function runCode(isSubmit) {
     setBadge('執行中', 'info');
     if (window.MascotOEI) window.MascotOEI.react('run', '全速執行你嘅 Python 程式中，請稍候...', 8000);
     const res = await runPythonCode(code, stdinVal, isTb ? '' : (q.checkFile || ''));
+    if (!isSameCodeView()) return;
     outEl.textContent = res.ok ? (res.output || '（執行成功，無輸出）') : `執行錯誤：${res.error}`;
     setBadge(res.ok ? '執行完成' : '執行錯誤', res.ok ? 'info' : 'err');
     if (isTb) {
@@ -1680,9 +1682,6 @@ async function submitDqUnified() {
       state.completed[q.id] = true;
     }
     if (state.tab !== 'graded' || getActiveQuestion()?.id !== q.id) { refreshPracticeBadgesOnly(); return; }
-    if (res && res.status === 'ok' && res.passed) {
-    }
-    if (state.tab !== 'graded' || getActiveQuestion()?.id !== q.id) { refreshPracticeBadgesOnly(); return; }
 
     if (res && res.status === 'ok' && res.passed) {
       document.getElementById('dqPassedBadge').classList.remove('hidden');
@@ -1696,7 +1695,8 @@ async function submitDqUnified() {
       handleGradedLessonClearCheck(q, beforeCleared);
     } else {
       playError();
-      if (window.MascotOEI) window.MascotOEI.react('wrong');
+      const isSysErr = !res || res.status !== 'ok';
+      if (window.MascotOEI) window.MascotOEI.react(isSysErr ? 'alert' : 'wrong', isSysErr ? ((res && res.message) || '連線出咗少少問題，請稍後再試。') : '');
       fb.style.background = 'var(--accent-err-soft)';
       fb.style.color = 'var(--accent-err)';
       let hintMsg = (res && res.message) || '答案未完全正確，請再追蹤程式碼。';
@@ -1771,6 +1771,9 @@ async function submitDryRunFindOut() {
     applyAuthoritativeGradeResult(res);
     if (res && res.status === 'ok' && res.passed) {
       state.completed[q.id] = true;
+    }
+    if (state.tab !== 'graded' || getActiveQuestion()?.id !== q.id) { refreshPracticeBadgesOnly(); return; }
+    if (res && res.status === 'ok' && res.passed) {
       document.getElementById('drPassedBadge').classList.remove('hidden');
       document.getElementById('drNextBtn')?.classList.remove('hidden');
       fb.style.background = 'var(--accent-mint-soft)';
@@ -1780,11 +1783,12 @@ async function submitDryRunFindOut() {
       refreshPracticeBadgesOnly();
       handleGradedLessonClearCheck(q, beforeCleared);
     } else {
+      const isSysErr = !res || res.status !== 'ok';
       fb.style.background = 'var(--accent-err-soft)';
       fb.style.color = 'var(--accent-err)';
       fb.textContent = (res && res.message) || '輸出未完全相符，請再逐行檢查。';
       playError();
-      if (window.MascotOEI) window.MascotOEI.react('wrong');
+      if (window.MascotOEI) window.MascotOEI.react(isSysErr ? 'alert' : 'wrong', isSysErr ? ((res && res.message) || '連線出咗少少問題，請稍後再試。') : '');
     }
   } finally {
     _drBusy = false;
@@ -1863,7 +1867,7 @@ async function renderExtraQuestion(q) {
     shortInp.placeholder = isPyShort
       ? '請親手編寫 Python 程式碼（可先按上方「執行測試」用 Pyodide 實跑）...'
       : (q.mode === 'output' ? '請輸入預期輸出結果（多行請換行）...' : '請親手輸入偽代碼或完整分析答案（至少 10 字，已啟用防貼上保護）...');
-    shortInp.value = (showTeach && teachAns) ? (teachAns.expected || teachAns.ans || '') : '';
+    shortInp.value = (showTeach && teachAns) ? (teachAns.expected || teachAns.ans || '') : (loadDraft('extra', q.id) || '');
     markAuditSystemFill(shortInp.value);
   }
 }
@@ -2265,6 +2269,14 @@ function bindSecurityAndErgonomics() {
     el.dataset.secBound = '1';
 
     el.addEventListener('keydown', (e) => {
+      if (id === 'extraShortInput' && e.key === 'Tab') {
+        const q = getActiveQuestion();
+        if (q && isExtraPyQuestion(q)) {
+          e.preventDefault();
+          insertExtraPyCode('    ');
+          return;
+        }
+      }
       if (id === 'codeEditor') {
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
           e.preventDefault();
@@ -2323,9 +2335,9 @@ function bindSecurityAndErgonomics() {
         _silentAudit.programmaticInject = true;
       }
       _silentAudit.lastLen = curLen;
-      if (id === 'drAnsInput' && !(isTeacherUser() && state.teacherShowAnswer)) {
+      if ((id === 'drAnsInput' || id === 'extraShortInput') && !(isTeacherUser() && state.teacherShowAnswer)) {
         const q = getActiveQuestion();
-        if (q) saveDraft('dr', q.id, el.value);
+        if (q) saveDraft(id === 'drAnsInput' ? 'dr' : 'extra', q.id, el.value);
       }
     });
   });

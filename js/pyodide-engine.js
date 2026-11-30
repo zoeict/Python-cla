@@ -95,7 +95,10 @@ async function initPyodideEngine() {
         await new Promise((r) => setTimeout(r, 200));
         tries++;
       }
-      if (typeof loadPyodide !== 'function') return null;
+      if (typeof loadPyodide !== 'function') {
+        _pyodideInitPromise = null;
+        return null;
+      }
       state.pyodide = await loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/' });
       state.pyodide.runPython(PY_AST_CHECKER);
       resetVirtualFiles();
@@ -103,6 +106,7 @@ async function initPyodideEngine() {
       return state.pyodide;
     } catch (err) {
       console.warn('Pyodide init error:', err);
+      _pyodideInitPromise = null;
       return null;
     }
   })();
@@ -367,11 +371,12 @@ for _sin in _stdins:
         return _guard
     try:
         if _compile_err:
-            raise SyntaxError(_compile_err)
-        _ns = {"__name__": "__main__", "input": _fake_input}
-        _sys.settrace(_guard)
-        with contextlib.redirect_stdout(_buf):
-            exec(_compiled, _ns)
+            _err = _compile_err
+        else:
+            _ns = {"__name__": "__main__", "input": _fake_input}
+            _sys.settrace(_guard)
+            with contextlib.redirect_stdout(_buf):
+                exec(_compiled, _ns)
     except (Exception, SystemExit) as _e:
         _err = f"{type(_e).__name__}: {_e}"
     finally:
