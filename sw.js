@@ -1,4 +1,4 @@
-const CACHE_NAME = 'python-lab-v8-13-3';
+const CACHE_NAME = 'python-lab-v8-13-4';
 const STATIC_ASSETS = [
   './',
   './index.html',
