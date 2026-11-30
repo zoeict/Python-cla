@@ -14,7 +14,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js" defer></script>
-  <link rel="stylesheet" href="./css/styles.css?v=8.14.0" />
+  <link rel="stylesheet" href="./css/styles.css?v=8.15.0" />
 </head>
 <body>
 
@@ -644,8 +644,17 @@
 
               <div id="mcqOptionsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
 
-              <div id="extraShortWrap" class="hidden space-y-2">
-                <textarea id="extraShortInput" rows="4" spellcheck="false" autocomplete="off" placeholder="請親手輸入答案（已啟用防貼上保護）..." class="w-full surface-well p-3.5 t-mono outline-none" style="color: var(--ink-primary);"></textarea>
+              <div id="extraShortWrap" class="hidden space-y-2.5">
+                <div id="extraPyToolbar" class="hidden flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="t-mono px-2 py-0.5 rounded-full font-semibold" style="background: var(--accent-cyan-soft); color: var(--accent-cyan-ink);">Pyodide 實跑模式</span>
+                    <button type="button" onclick="insertExtraPyCode('    ')" class="btn-glass px-2.5 py-1 t-mono">Tab</button>
+                    <button type="button" id="extraLoadSkeletonBtn" onclick="loadExtraPySkeleton()" class="hidden btn-glass px-2.5 py-1 t-mono">載入題目骨架</button>
+                  </div>
+                  <button type="button" id="extraRunPyBtn" onclick="runExtraPyTest()" class="btn-glass px-3 py-1 t-mono font-semibold" style="color: var(--accent-cyan-ink);">▶ 執行測試</button>
+                </div>
+                <textarea id="extraShortInput" rows="6" spellcheck="false" autocomplete="off" placeholder="請親手輸入答案（已啟用防貼上保護）..." class="w-full surface-well p-3.5 t-mono outline-none" style="color: var(--ink-primary);"></textarea>
+                <pre id="extraPyOutput" class="hidden surface-well p-3 t-mono text-[12.5px] whitespace-pre-wrap m-0 overflow-x-auto" style="color: var(--ink-primary);"></pre>
               </div>
 
               <div id="mcqExplanationBox" class="hidden p-3.5 rounded-xl space-y-1.5" style="background: var(--accent-mint-soft); border: 1px solid var(--accent-mint);">
@@ -762,13 +771,13 @@
   </div>
 
   <!-- MODULAR SCRIPTS -->
-  <script src="./js/data-curriculum.js?v=8.14.0" defer></script>
-  <script src="./js/data-practice.js?v=8.14.0" defer></script>
-  <script src="./js/config.js?v=8.14.0" defer></script>
-  <script src="./js/api.js?v=8.14.0" defer></script>
-  <script src="./js/pyodide-engine.js?v=8.14.0" defer></script>
-  <script src="./js/fx-crystal-badge.js?v=8.14.0" defer></script>
-  <script src="./js/mascot-oei.js?v=8.14.0" defer></script>
-  <script src="./js/ui-app.js?v=8.14.0" defer></script>
+  <script src="./js/data-curriculum.js?v=8.15.0" defer></script>
+  <script src="./js/data-practice.js?v=8.15.0" defer></script>
+  <script src="./js/config.js?v=8.15.0" defer></script>
+  <script src="./js/api.js?v=8.15.0" defer></script>
+  <script src="./js/pyodide-engine.js?v=8.15.0" defer></script>
+  <script src="./js/fx-crystal-badge.js?v=8.15.0" defer></script>
+  <script src="./js/mascot-oei.js?v=8.15.0" defer></script>
+  <script src="./js/ui-app.js?v=8.15.0" defer></script>
 </body>
 </html>

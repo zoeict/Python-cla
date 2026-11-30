@@ -1852,8 +1852,81 @@ async function renderExtraQuestion(q) {
   } else {
     grid.classList.add('hidden');
     shortWrap.classList.remove('hidden');
+    const isPyShort = isExtraPyQuestion(q);
+    const pyBar = document.getElementById('extraPyToolbar');
+    const pyOut = document.getElementById('extraPyOutput');
+    const skBtn = document.getElementById('extraLoadSkeletonBtn');
+    if (pyBar) pyBar.classList.toggle('hidden', !isPyShort);
+    if (pyOut) { pyOut.classList.add('hidden'); pyOut.textContent = ''; }
+    if (skBtn) skBtn.classList.toggle('hidden', !(isPyShort && extractExtraPySkeleton(q)));
+    shortInp.rows = isPyShort ? 7 : 4;
+    shortInp.placeholder = isPyShort
+      ? '請親手編寫 Python 程式碼（可先按上方「執行測試」用 Pyodide 實跑）...'
+      : (q.mode === 'output' ? '請輸入預期輸出結果（多行請換行）...' : '請親手輸入偽代碼或完整分析答案（至少 10 字，已啟用防貼上保護）...');
     shortInp.value = (showTeach && teachAns) ? (teachAns.expected || teachAns.ans || '') : '';
     markAuditSystemFill(shortInp.value);
+  }
+}
+
+
+function isExtraPyQuestion(q) {
+  if (!q || q.mode !== 'short') return false;
+  if (q.shortKind === 'py') return true;
+  if (/-PY-/i.test(String(q.id || ''))) return true;
+  return /```python/i.test(String(q.stem || '')) && /Python/i.test(String(q.stem || ''));
+}
+
+function extractExtraPySkeleton(q) {
+  if (!q || !q.stem) return '';
+  const m = String(q.stem).match(/```python\s*\n([\s\S]*?)```/);
+  return m ? m[1].trim() : '';
+}
+
+function insertExtraPyCode(str) {
+  const el = document.getElementById('extraShortInput');
+  if (!el) return;
+  const s = el.selectionStart || 0;
+  const e = el.selectionEnd || 0;
+  el.value = el.value.slice(0, s) + str + el.value.slice(e);
+  _silentAudit.keystrokes += Math.max(1, String(str || '').length);
+  markAuditSystemFill(el.value);
+  el.focus();
+  el.selectionStart = el.selectionEnd = s + str.length;
+}
+
+function loadExtraPySkeleton() {
+  const q = getActiveQuestion();
+  const sk = extractExtraPySkeleton(q);
+  const el = document.getElementById('extraShortInput');
+  if (el && sk) {
+    el.value = sk;
+    markAuditSystemFill(el.value);
+    showToast('已載入題目程式碼骨架');
+  }
+}
+
+async function runExtraPyTest() {
+  const q = getActiveQuestion();
+  if (!q) return;
+  const code = (document.getElementById('extraShortInput')?.value || '').trim();
+  const outEl = document.getElementById('extraPyOutput');
+  const btn = document.getElementById('extraRunPyBtn');
+  if (!code) { showToast('請先輸入 Python 程式碼', true); return; }
+  if (outEl) { outEl.classList.remove('hidden'); outEl.textContent = 'Pyodide 執行中...'; }
+  if (btn) btn.disabled = true;
+  try {
+    if (!state.pyodide) await initPyodideEngine();
+    const res = await runPythonCode(code, q.pyStdin || '');
+    if (outEl) {
+      outEl.style.color = res.ok ? 'var(--ink-primary)' : 'var(--accent-err)';
+      outEl.textContent = res.ok
+        ? ('▶ 執行輸出：\n' + (res.output || '（程式成功執行，無輸出）'))
+        : ('✗ 執行錯誤：\n' + res.error);
+    }
+    if (res.ok) playTone(520, 0.05);
+    else playError();
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -1877,6 +1950,20 @@ async function submitExtraAnswer() {
     const val = (document.getElementById('extraShortInput').value || '').trim();
     if (!val) { showToast('請先輸入答案', true); return; }
     payload = { action: 'grade', kind: q.mode === 'output' ? 'practice_output' : 'practice_short', id: q.id, userAns: val };
+    if (q.mode === 'short' && isExtraPyQuestion(q)) {
+      const pyOutEl = document.getElementById('extraPyOutput');
+      if (pyOutEl) { pyOutEl.classList.remove('hidden'); pyOutEl.textContent = '正在以 Pyodide 實跑程式碼...'; }
+      if (!state.pyodide) await initPyodideEngine();
+      const pyRes = await runPythonCode(val, q.pyStdin || '');
+      if (pyOutEl) {
+        pyOutEl.style.color = pyRes.ok ? 'var(--ink-primary)' : 'var(--accent-err)';
+        pyOutEl.textContent = pyRes.ok
+          ? ('▶ 執行輸出：\n' + (pyRes.output || '（程式成功執行，無輸出）'))
+          : ('✗ 執行錯誤：\n' + pyRes.error);
+      }
+      payload.pyOutput = pyRes.ok ? pyRes.output : '';
+      payload.pyError = pyRes.ok ? '' : pyRes.error;
+    }
   }
 
   const exBtn = document.getElementById('extraSubmitBtn');
@@ -1924,14 +2011,18 @@ async function submitExtraAnswer() {
       practiceState.done[q.id] = true;
       fb.style.background = 'var(--accent-mint-soft)';
       fb.style.color = 'var(--accent-mint-ink)';
-      fb.innerHTML = `<div>✓ 答對！已同步過關紀錄。</div>` + (res.explain ? `<div class="mt-2 pt-2 hairline-t font-normal" style="color: var(--ink-primary);">${renderPracticeMd(res.explain)}</div>` : '');
+      const passHeading = (q.mode === 'short' || res.selfCheck)
+        ? '✓ 已提交作答，請對照下方參考答案自評'
+        : '✓ 答對！已同步過關紀錄。';
+      fb.innerHTML = `<div>${passHeading}</div>` + (res.explain ? `<div class="mt-2 pt-2 hairline-t font-normal" style="color: var(--ink-primary);">${renderPracticeMd(res.explain)}</div>` : '');
       playSuccess();
       if (window.MascotOEI) window.MascotOEI.react('pass');
       refreshPracticeBadgesOnly();
     } else {
       fb.style.background = 'var(--accent-err-soft)';
       fb.style.color = 'var(--accent-err)';
-      fb.innerHTML = `<div>✗ 答案未正確，請再試一次。</div>` + (res.explain ? `<div class="mt-2 pt-2 hairline-t font-normal" style="color: var(--ink-primary);">${renderPracticeMd(res.explain)}</div>` : '');
+      const failHeading = (res && res.message) ? escapeHtml(res.message) : '✗ 答案未正確，請再試一次。';
+      fb.innerHTML = `<div>${failHeading}</div>` + (res.explain ? `<div class="mt-2 pt-2 hairline-t font-normal" style="color: var(--ink-primary);">${renderPracticeMd(res.explain)}</div>` : '');
       playError();
       if (window.MascotOEI) window.MascotOEI.react('wrong');
     }
