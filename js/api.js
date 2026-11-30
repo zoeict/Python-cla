@@ -329,12 +329,28 @@ async function fetchAppConfig() {
   }
 }
 
+function renderLockedLeaderboards() {
+  const lockHtml = '<div class="py-5 text-center t-mono" style="color: var(--ink-muted);">🔒 請先登入學校 Google 帳戶查看排行榜</div>';
+  const b1 = document.getElementById('lbOverallBody');
+  const b2 = document.getElementById('lbSelfBody');
+  if (b1) b1.innerHTML = lockHtml;
+  if (b2) b2.innerHTML = lockHtml;
+  document.getElementById('lbOverallMy')?.classList.add('hidden');
+  document.getElementById('lbSelfMy')?.classList.add('hidden');
+}
+
 async function fetchHomeLeaderboard() {
-  const email = state.student ? state.student.email : '';
   const idToken = getIdToken();
+  if (!state.student || !idToken || isIdTokenExpiredLocally(idToken)) {
+    renderLockedLeaderboards();
+    return;
+  }
+  const email = state.student.email || '';
   const res = await callCloudGrader({ action: 'getLeaderboard', email, idToken });
   if (res && res.ok && res.leaderboards && typeof renderHomeLeaderboards === 'function') {
     renderHomeLeaderboards(res.leaderboards, res.myRank || {});
+  } else {
+    renderLockedLeaderboards();
   }
 }
 

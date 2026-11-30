@@ -286,6 +286,7 @@ function signOutUser() {
   } catch (e) {}
   document.getElementById('sw-showAnswer')?.classList.remove('is-on');
   applyLoggedInUser(null);
+  if (typeof renderLockedLeaderboards === 'function') renderLockedLeaderboards();
   renderHomeProfile({ hasGrades: false, grades: {} });
   updateProgrammingRadar({}, {}, {});
   syncHomeProgress();
