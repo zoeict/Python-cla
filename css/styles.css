@@ -48,6 +48,7 @@
 
   --shadow-card: 0 8px 26px rgba(17, 17, 17, 0.04);
   --shadow-float: 0 18px 44px rgba(17, 17, 17, 0.14);
+  --brand-mark-ring: rgba(17, 17, 17, 0.14);
 }
 
 html[data-theme="dark"] {
@@ -79,6 +80,7 @@ html[data-theme="dark"] {
 
   --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.30);
   --shadow-float: 0 22px 54px rgba(0, 0, 0, 0.60);
+  --brand-mark-ring: rgba(230, 255, 0, 0.28);
 }
 
 html {
@@ -1900,4 +1902,20 @@ html[data-theme="dark"] .kpi-tile.is-primary {
 .cb-btn-lemon {
   padding: 8px 22px !important;
   font-size: 13px !important;
+}
+
+/* Top-Left Brand Lockup */
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease;
+}
+.brand-lockup:hover .brand-mark {
+  transform: translateY(-1px);
+  filter: drop-shadow(0 4px 10px rgba(230, 255, 0, 0.28));
+}
+.brand-lockup:active .brand-mark {
+  transform: scale(0.95);
 }
