@@ -750,6 +750,7 @@ async function switchTab(tabName) {
   const homeEl = document.getElementById('view-home');
   const pracEl = document.getElementById('view-practice');
   closeDrawers();
+  try { window.scrollTo(0, 0); } catch (e) {}
 
   if (tabName === 'home') {
     homeEl.classList.remove('hidden');
