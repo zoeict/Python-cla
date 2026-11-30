@@ -255,6 +255,7 @@ function signOutUser() {
   practiceState.done = {};
   practiceState.attempts = {};
   state.teacherShowAnswer = false;
+  state.lastPasteBlocked = false;
   state.teacherAnsCache = {};
   state.teacherProfilesMap = null;
   state.selectedTargetEmail = '';
@@ -810,9 +811,9 @@ function getActiveQuestion() {
     found = (typeof TEXTBOOK_EXAMPLES !== 'undefined' ? TEXTBOOK_EXAMPLES : []).find((q) => q.id === state.activeId.textbook);
   }
   if (found) return found;
-  const todoId = pickFirstTodoId(state.tab);
-  state.activeId[state.tab] = todoId || full[0].id;
-  return full.find((q) => q.id === state.activeId[state.tab]) || full[0];
+  const localTodo = full.find((q) => !isItemPassed(q)) || full[0];
+  state.activeId[state.tab] = localTodo.id;
+  return localTodo;
 }
 
 // Scoped list shown in the top pill bar:
@@ -849,6 +850,7 @@ function setFilter(f) {
 function selectQuestion(id, manual = true) {
   if (manual) state.userPicked[state.tab] = true;
   state.activeId[state.tab] = id;
+  state.lastPasteBlocked = false;
   stopDryRunAuto();
   liveTrace.steps = [];
   liveTrace.idx = 0;
@@ -914,7 +916,7 @@ function handleGradedLessonClearCheck(q, beforeCleared) {
     if (window.CrystalBadgeEngine) {
       setTimeout(() => window.CrystalBadgeEngine.trigger({
         kind: 'graded',
-        lv: Math.min(12, q.ch),
+        lv: Math.max(1, Number(q.ch) || 1),
         title: `完成 ${lesName} 全部題目`,
         subtitle: '正式解鎖下一課，繼續衝刺！',
         enableAudio: state.soundOn
@@ -1078,6 +1080,7 @@ function renderPractice() {
 async function renderCodingWorkbench(q) {
   const isTb = state.tab === 'textbook';
   const passed = isItemPassed(q);
+  state.lastPasteBlocked = false;
   resetSilentAudit(q.id, q.starter || '');
 
   const tbPool = isTb ? getFullTabList() : [];
@@ -1434,17 +1437,32 @@ async function runCode(isSubmit) {
     outEl.textContent = res.ok ? (res.output || '（無輸出）') : `執行錯誤：${res.error}`;
     document.getElementById('diffActual').textContent = res.ok ? res.output : res.error;
 
+    const tbFlags = [...(astRes.ai_flags || [])];
+    if (state.lastPasteBlocked) tbFlags.push('曾嘗試貼上');
+    const tbAll = (typeof TEXTBOOK_EXAMPLES !== 'undefined' && Array.isArray(TEXTBOOK_EXAMPLES)) ? TEXTBOOK_EXAMPLES : [];
+    const tbDoneNow = Object.keys(tbState.done || {}).length;
     const cloudRes = await callCloudGrader({
       action: 'grade',
       kind: 'textbook',
       id: q.id,
       lesson: q.chapter || '',
       tier: '課本例題',
-      aiFlags: astRes.ai_flags || [],
+      attempts: state.attempts[q.id] || 1,
+      aiFlags: tbFlags,
+      practiceMeta: {
+        sourceTab: '課本例題',
+        unit: q.chapter || '',
+        hierCode: q.book || '',
+        qType: q.sourceTag || '課本例題',
+        difficulty: '',
+        ability: q.concept || '',
+        progressPct: tbAll.length ? Math.round((tbDoneNow / tbAll.length) * 100) + '%' : ''
+      },
       code: code.slice(0, 1500),
       output: res.ok ? res.output : '',
       hasError: !res.ok
     });
+    state.lastPasteBlocked = false;
     applyAuthoritativeGradeResult(cloudRes);
     if (!cloudRes || cloudRes.status !== 'ok') {
       setBadge('連線異常', 'err');
@@ -1492,6 +1510,7 @@ async function runCode(isSubmit) {
       outputs,
       errors
     });
+    state.lastPasteBlocked = false;
     applyAuthoritativeGradeResult(cloudRes);
     if (cloudRes.status !== 'ok') {
       setBadge('連線異常', 'err');
@@ -1607,6 +1626,7 @@ async function submitDqUnified() {
   fb.textContent = '正在雲端核對答案...';
   if (window.MascotOEI) window.MascotOEI.react('run', '奔跑傳送答案去雲端核對中...', 10000);
 
+  state.attempts[q.id] = (state.attempts[q.id] || 0) + 1;
   const beforeCleared = getChapterStats(q.ch).cleared;
 
   try {
@@ -1618,6 +1638,7 @@ async function submitDqUnified() {
       id: q.id,
       lesson: q.lcode || '',
       tier: q.typeLabel || '',
+      attempts: state.attempts[q.id] || 1,
       selectedMcq: state.selectedMcq,
       selectedMcqA: state.selectedMcq,
       selectedMcqB: state.selectedMcqB
@@ -1711,6 +1732,7 @@ async function submitDryRunFindOut() {
   fb.textContent = '正在雲端核對輸出...';
   if (window.MascotOEI) window.MascotOEI.react('run', '全速核對你嘅空運行輸出中...', 10000);
 
+  state.attempts[q.id] = (state.attempts[q.id] || 0) + 1;
   const beforeCleared = getChapterStats(q.ch).cleared;
 
   try {
@@ -1720,6 +1742,7 @@ async function submitDryRunFindOut() {
       id: q.id,
       lesson: q.lcode || '',
       tier: q.typeLabel || '',
+      attempts: state.attempts[q.id] || 1,
       userAns: val
     });
     applyAuthoritativeGradeResult(res);
@@ -1806,6 +1829,7 @@ async function renderExtraQuestion(q) {
     grid.classList.add('hidden');
     shortWrap.classList.remove('hidden');
     shortInp.value = (showTeach && teachAns) ? (teachAns.expected || teachAns.ans || '') : '';
+    markAuditSystemFill(shortInp.value);
   }
 }
 
@@ -1838,11 +1862,24 @@ async function submitExtraAnswer() {
   fb.textContent = '雲端批改中...';
   if (window.MascotOEI) window.MascotOEI.react('run', '全速批改你嘅答案中，請稍候...', 10000);
 
+  practiceState.attempts[q.id] = (practiceState.attempts[q.id] || 0) + 1;
+  const prVisAll = getVisiblePracticeBank();
+  const prDoneNow = Object.keys(practiceState.done || {}).length;
   try {
     const res = await callCloudGrader({
       ...payload,
       lesson: `${q.subCode || ''} ${q.subTitle || ''}`,
-      tier: '額外操練'
+      tier: '額外操練',
+      attempts: practiceState.attempts[q.id] || 1,
+      practiceMeta: {
+        sourceTab: '額外操練',
+        unit: q.catTitle || q.catLabel || '',
+        hierCode: q.subCode || '',
+        qType: q.mode || 'mcq',
+        difficulty: q.diff || '',
+        ability: q.skill || '',
+        progressPct: prVisAll.length ? Math.round((prDoneNow / prVisAll.length) * 100) + '%' : ''
+      }
     });
     applyAuthoritativeGradeResult(res);
     if (!res || res.status !== 'ok') {

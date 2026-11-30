@@ -165,7 +165,7 @@ def _loop_guard(frame, event, arg):
             raise RuntimeError("程式執行步數超過安全上限（疑似無限循環），已自動中止！")
     return _loop_guard
 try:
-    _ns = {"input": _fake_input}
+    _ns = {"__name__": "__main__", "input": _fake_input}
     _sys.settrace(_loop_guard)
     with contextlib.redirect_stdout(_buf):
         exec(compile(_user_code, "<student.py>", "exec"), _ns)
@@ -232,7 +232,7 @@ def _tracer(frame, event, arg):
         _steps.append({"line": frame.f_lineno, "event": event, "vars": snap, "out": _buf.getvalue().strip()})
     return _tracer
 try:
-    _ns = {"input": _tr_input}
+    _ns = {"__name__": "__main__", "input": _tr_input}
     sys.settrace(_tracer)
     with contextlib.redirect_stdout(_buf):
         exec(compile(_tr_code, "<trace.py>", "exec"), _ns)
@@ -361,7 +361,7 @@ for _sin in _stdins:
                 raise RuntimeError("程式執行步數超過安全上限（疑似無限循環），已自動中止！")
         return _guard
     try:
-        _ns = {"input": _fake_input}
+        _ns = {"__name__": "__main__", "input": _fake_input}
         _sys.settrace(_guard)
         with contextlib.redirect_stdout(_buf):
             exec(_compiled, _ns)
