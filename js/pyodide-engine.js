@@ -132,6 +132,7 @@ async function runPythonCode(code, stdinStr, checkFile = '') {
     return { ok: false, error: 'Python 3 引擎正在載入中，請稍候數秒再試。', output: '' };
   }
   try {
+    resetVirtualFiles();
     state.pyodide.globals.set('_user_code', String(code || ''));
     state.pyodide.globals.set('_user_stdin', String(stdinStr || ''));
     state.pyodide.globals.set('_check_file', String(checkFile || ''));
@@ -325,6 +326,13 @@ _stdins = _json.loads(_batch_stdins_json)
 _outs = []
 _errs = []
 for _sin in _stdins:
+    with open("data.txt", "w", encoding="utf-8") as _df:
+        _df.write("10/06#Rainy\n11/06#Cloudy\n12/06#Sunny\n")
+    with open("out.txt", "w", encoding="utf-8") as _of:
+        _of.write("Today is Monday.\n")
+    if _batch_check_file and _batch_check_file not in ("data.txt", "out.txt") and _os.path.exists(_batch_check_file):
+        try: _os.remove(_batch_check_file)
+        except Exception: pass
     _it = iter(_sin.splitlines())
     _eof_cnt = 0
     def _fake_input(prompt=""):

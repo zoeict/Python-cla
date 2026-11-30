@@ -1,4 +1,4 @@
-const CACHE_NAME = 'python-lab-v8-5-0';
+const CACHE_NAME = 'python-lab-v8-6-0';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -6,13 +6,12 @@ const STATIC_ASSETS = [
   './js/config.js',
   './js/api.js',
   './js/pyodide-engine.js',
+  './js/fx-crystal-badge.js',
+  './js/fx-3d-cards.js',
   './js/mascot-oei.js',
   './js/ui-app.js',
   './js/data-curriculum.js',
   './js/data-practice.js',
-  './js/fx-levelup-3d.js',
-  './js/fx-crystal-badge.js',
-  './js/fx-3d-cards.js',
   './manifest.json'
 ];
 

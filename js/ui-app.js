@@ -21,6 +21,18 @@ function shortenCatalogTitle(raw) {
 // =========================================================================
 
 let _toastTimer = null;
+
+function cleanTopicLabel(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  s = s.replace(/\b(D1|D2|CP|XC|WB)\b/gi, '');
+  s = s.replace(/Ch\.\s*\d+/gi, '');
+  s = s.replace(/p\.\s*\d+(\s*[-–]\s*\d+)?/gi, '');
+  s = s.replace(/(測試站|作業|課本原題|課本|單元[一二三四五六七八九十\d]+)/g, '');
+  s = shortenCatalogTitle(s);
+  return s;
+}
+
 function showToast(msg, isErr = false) {
   const box = document.getElementById('toastBox');
   const dot = document.getElementById('toastDot');
@@ -226,18 +238,44 @@ function applyLoggedInUser(stu) {
 
 function signOutUser() {
   state.student = null;
+  state.xp = 0;
+  state.penalty = 0;
+  state.tabSwitches = 0;
+  state.awaySeconds = 0;
   state.completed = {};
   state.passedCode = {};
+  state.attempts = {};
   tbState.done = {};
   practiceState.done = {};
+  practiceState.attempts = {};
   state.teacherShowAnswer = false;
+  state.term2OpenByTeacher = false;
   state.teacherAnsCache = {};
+  state.teacherProfilesMap = null;
+  state.selectedTargetEmail = '';
   state.userPicked = { graded: false, textbook: false, extra: false };
+  state.activeId = { graded: '', textbook: '', extra: '' };
+  state.activeSubCode = '1.1';
+  _lastProfileObj = null;
+  _lastProgScores = [0, 0, 0, 0, 0, 0];
+  Object.keys(_teacherStudentProgCache).forEach((k) => { delete _teacherStudentProgCache[k]; });
+  Object.keys(_memDrafts).forEach((k) => { delete _memDrafts[k]; });
+
+  if (typeof LEVELS !== 'undefined') LEVELS = [];
+  if (typeof TEXTBOOK_EXAMPLES !== 'undefined') TEXTBOOK_EXAMPLES = [];
+  if (typeof PRACTICE_BANK !== 'undefined') PRACTICE_BANK = [];
+  if (typeof resetLoadedModulesCache === 'function') resetLoadedModulesCache();
+
   try {
     localStorage.removeItem(ACTIVE_USER_KEY);
     sessionStorage.removeItem('hkdse_py_id_token');
   } catch (e) {}
+
+  document.getElementById('sw-showAnswer')?.classList.remove('is-on');
+  document.getElementById('sw-unlockTerm2')?.classList.remove('is-on');
   applyLoggedInUser(null);
+  renderHomeProfile({ hasGrades: false, grades: {} });
+  updateProgrammingRadar({}, {}, {});
   syncHomeProgress();
   closeLoginModal();
   showToast('已登出學校帳戶');
@@ -581,7 +619,7 @@ async function refreshHomeProfileNow() {
   try {
     await fetchHomeStudentProfile(state.selectedTargetEmail || '');
     await fetchHomeLeaderboard();
-    showToast('已從 Google Sheet 更新最新成績');
+    showToast('已更新最新成績');
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '↻ 刷新'; }
   }
@@ -957,7 +995,7 @@ function renderSegmentedQuestionNav(list, activeId, autoSyncPage = true) {
     const cls = ['q-num-chip'];
     if (isAct) cls.push('is-active');
     else if (passed) cls.push('is-passed');
-    const label = state.tab === 'extra' ? String(absIdx + 1) : q.id;
+    const label = String(absIdx + 1);
     const tip = state.tab === 'textbook' ? shortenCatalogTitle(q.title) : `第 ${absIdx + 1} 題`;
     return `<button type="button" title="${escapeHtml(tip)}" class="${cls.join(' ')}" onclick="selectQuestion('${escapeHtml(q.id)}', true)">${escapeHtml(label)}</button>`;
   }).join('');
@@ -1031,10 +1069,14 @@ async function renderCodingWorkbench(q) {
   const passed = isItemPassed(q);
   resetSilentAudit(q.id, q.starter || '');
 
-  const cleanTitle = isTb ? `${q.id} ${q.title}` : `${q.id} ${String(q.title || '').replace(/^程度[一二三四五六1-6][：:]\s*/, '')}`;
+  const tbPool = isTb ? getFullTabList() : [];
+  const tbIdx = isTb ? tbPool.findIndex((x) => x.id === q.id) : -1;
+  const cleanTitle = isTb
+    ? `第 ${tbIdx >= 0 ? tbIdx + 1 : 1} 題 · ${shortenCatalogTitle(q.title)}`
+    : `${q.id} ${String(q.title || '').replace(/^程度[一二三四五六1-6][：:]\s*/, '')}`;
   document.getElementById('codeTitle').textContent = cleanTitle;
   document.getElementById('codePrompt').textContent = isTb ? (q.taskPrompt || q.concept || '') : (q.prompt || '');
-  document.getElementById('codeFilename').textContent = isTb ? `${q.id}.py` : `${q.lcode || q.id}_${q.tier || 1}.py`;
+  document.getElementById('codeFilename').textContent = isTb ? 'solution.py' : `${q.lcode || q.id}_${q.tier || 1}.py`;
   document.getElementById('codePassedBadge').classList.toggle('hidden', !passed);
   document.getElementById('codeNextBtn')?.classList.toggle('hidden', !passed);
 
@@ -1042,22 +1084,25 @@ async function renderCodingWorkbench(q) {
   const b2 = document.getElementById('codeBadge2');
   const isHard = !isTb && q.diff === 'hard';
   if (isTb) {
-    b1.textContent = q.sourceTag || q.page || q.chapter || '課本';
+    const topicBadge = cleanTopicLabel(q.chapter || '');
+    b1.textContent = topicBadge || '程式練習';
     b1.style.background = 'var(--accent-cyan-soft)';
     b1.style.color = 'var(--accent-cyan-ink)';
-    b2.textContent = '課本例題';
-    document.getElementById('codeChapterMeta').textContent = q.chapter || '';
+    b2.classList.add('hidden');
+    const tbDoneInPool = tbPool.filter((x) => tbState.done[x.id]).length;
+    document.getElementById('codeChapterMeta').textContent = `${tbDoneInPool}/${tbPool.length}`;
   } else {
     const les = (typeof LESSONS !== 'undefined' ? LESSONS[q.ch - 1] : null);
     const st = getChapterStats(q.ch);
     b1.textContent = `+${q.xp || 20} 分`;
     b1.style.background = 'var(--accent-lemon-soft)';
     b1.style.color = 'var(--ink-primary)';
+    b2.classList.remove('hidden');
     b2.textContent = isHard ? '進階' : '基礎';
+    b2.style.background = 'var(--bg-well)';
+    b2.style.color = 'var(--ink-secondary)';
     document.getElementById('codeChapterMeta').textContent = les ? `${les.lcode} ${(typeof LESSON_SHORT_TITLES !== 'undefined' && LESSON_SHORT_TITLES[les.ch]) || shortenCatalogTitle(les.title)} · ${st.done}/${st.total}` : '';
   }
-  b2.style.background = 'var(--bg-well)';
-  b2.style.color = 'var(--ink-secondary)';
 
   // Hint button (lock cleanly for hard graded levels)
   const hintBox = document.getElementById('codeHintBox');
@@ -1073,11 +1118,11 @@ async function renderCodingWorkbench(q) {
     document.getElementById('codeHintText').textContent = isTb ? (q.concept || '請參考筆記與預期輸出。') : (q.hint || '暫無提示');
   }
 
-  // Chinese helper chips
+  // Chinese helper chips (index-based safe lookup, immune to single/double quotes)
   const chips = q.zhChips || [];
-  document.getElementById('chineseHelperSlot').innerHTML = chips.map((txt) => {
-    const safe = escapeHtml('"' + txt + '"');
-    return `<button type="button" onclick="insertCode('${safe.replace(/'/g, "\\'")}')" class="key-chip key-chip-cn">${safe}</button>`;
+  document.getElementById('chineseHelperSlot').innerHTML = chips.map((txt, idx) => {
+    const label = escapeHtml('"' + txt + '"');
+    return `<button type="button" onclick="insertZhChip(${idx})" class="key-chip key-chip-cn">${label}</button>`;
   }).join('');
 
   // Editor value
@@ -1136,6 +1181,15 @@ function updateLineNumbers() {
   }
   const lines = Math.max(1, editor.value.split('\n').length);
   gutter.innerHTML = Array.from({ length: lines }, (_, i) => i + 1).join('<br>');
+}
+
+
+function insertZhChip(idx) {
+  const q = getActiveQuestion();
+  const chips = (q && Array.isArray(q.zhChips)) ? q.zhChips : [];
+  if (idx >= 0 && idx < chips.length) {
+    insertCode('"' + String(chips[idx]) + '"');
+  }
 }
 
 function insertCode(str) {
@@ -1356,26 +1410,6 @@ async function runCode(isSubmit) {
     const res = await runPythonCode(code, q.stdin || '');
     outEl.textContent = res.ok ? (res.output || '（無輸出）') : `執行錯誤：${res.error}`;
     document.getElementById('diffActual').textContent = res.ok ? res.output : res.error;
-
-    // Fast local pre-check for Textbook (instant feedback while GAS syncs in background)
-    const normOut = (s) => String(s || '').replace(/\r\n/g, '\n').split('\n').map((l) => l.replace(/\s+$/, '')).join('\n').trim().replace(/：/g, ':');
-    const localMatch = Boolean(res.ok && q.expected !== undefined && normOut(res.output) === normOut(q.expected));
-    if (localMatch) {
-      tbState.done[q.id] = true;
-      state.passedCode[q.id] = code;
-      setBadge('✓ 已過關', 'ok');
-      document.getElementById('codePassedBadge').classList.remove('hidden');
-      playSuccess();
-      document.getElementById('codeNextBtn')?.classList.remove('hidden');
-      if (window.MascotOEI) window.MascotOEI.react('pass');
-      refreshPracticeBadgesOnly();
-      // Sync authoritatively in background
-      callCloudGrader({
-        action: 'grade', kind: 'textbook', id: q.id, lesson: q.chapter || '', tier: '課本例題',
-        aiFlags: astRes.ai_flags || [], code: code.slice(0, 1500), output: res.output, hasError: false
-      }).then((cr) => { applyAuthoritativeGradeResult(cr); });
-      return;
-    }
 
     const cloudRes = await callCloudGrader({
       action: 'grade',
@@ -1687,7 +1721,10 @@ async function renderExtraQuestion(q) {
   document.getElementById('mcqPassedBadge').classList.toggle('hidden', !passed);
   document.getElementById('mcqSubMeta').textContent = `${q.subTitle ? shortenCatalogTitle(q.subTitle) : (q.subCode || '')} · ${subDone}/${subItems.length}`;
 
-  document.getElementById('mcqStemWrap').innerHTML = renderPracticeMd(q.stem || '');
+  const extraCodeHtml = (q.code && String(q.code).trim())
+    ? `<pre class="editor-shell p-4 code-mono text-[13px] leading-6 overflow-x-auto m-0">${escapeHtml(String(q.code).replace(/\n$/, ''))}</pre>`
+    : '';
+  document.getElementById('mcqStemWrap').innerHTML = extraCodeHtml + renderPracticeMd(q.stem || '');
 
   let teachAns = null;
   const expBox = document.getElementById('mcqExplanationBox');
@@ -1777,23 +1814,12 @@ async function submitExtraAnswer() {
       return;
     }
     if (res.passed) {
-      const prevLv = window.SelfLearningCardEngine ? window.SelfLearningCardEngine.getLevel(practiceState.done) : 0;
       practiceState.done[q.id] = true;
       fb.style.background = 'var(--accent-mint-soft)';
       fb.style.color = 'var(--accent-mint-ink)';
       fb.innerHTML = `<div>✓ 答對！已同步過關紀錄。</div>` + (res.explain ? `<div class="mt-2 pt-2 hairline-t font-normal" style="color: var(--ink-primary);">${renderPracticeMd(res.explain)}</div>` : '');
       playSuccess();
       if (window.MascotOEI) window.MascotOEI.react('pass');
-      const newLv = window.SelfLearningCardEngine ? window.SelfLearningCardEngine.getLevel(practiceState.done) : 0;
-      if (newLv > prevLv && window.CrystalBadgeEngine) {
-        setTimeout(() => window.CrystalBadgeEngine.trigger({
-          kind: 'self',
-          lv: newLv,
-          title: `自學腦力升級至 Lv.${newLv}`,
-          subtitle: `已完成 ${newLv} / 6 個大課題達 80%！`,
-          enableAudio: state.soundOn
-        }), 350);
-      }
       refreshPracticeBadgesOnly();
     } else {
       fb.style.background = 'var(--accent-err-soft)';
@@ -1812,21 +1838,22 @@ function buildCatalogHtml() {
   const activeQ = getActiveQuestion();
   if (state.tab === 'graded') {
     const activeCh = activeQ ? activeQ.ch : 1;
-    const t1 = (typeof LESSONS !== 'undefined' ? LESSONS : []).filter((l) => l.term === 1);
-    const t2 = (typeof LESSONS !== 'undefined' ? LESSONS : []).filter((l) => l.term === 2);
+    const lessonsArr = (typeof LESSONS !== 'undefined' && Array.isArray(LESSONS) && LESSONS.length)
+      ? LESSONS
+      : Object.keys(LESSON_SHORT_TITLES).map((k) => ({ ch: Number(k), term: Number(k) <= 11 ? 1 : 2, lcode: 'L' + String(k).padStart(2, '0'), title: LESSON_SHORT_TITLES[k] }));
+    const t1 = lessonsArr.filter((l) => l.term === 1);
+    const t2 = lessonsArr.filter((l) => l.term === 2);
     const renderSec = (label, arr) => `
       <div class="space-y-1.5">
         <p class="t-mono font-semibold m-0 px-1" style="color: var(--ink-muted);">${label}</p>
         ${arr.map((les) => {
           const st = getChapterStats(les.ch);
           const unl = isChapterUnlocked(les.ch);
-          const chItems = (typeof LEVELS !== 'undefined' ? LEVELS : []).filter((x) => x.ch === les.ch);
-          const firstTodo = chItems.find((x) => !state.completed[x.id]) || chItems[0];
-          const tid = firstTodo ? firstTodo.id : '';
           const isAct = les.ch === activeCh;
-          return `<button type="button" onclick="jumpFromDrawer('${tid}')" class="drawer-item ${isAct ? 'is-active' : ''}" style="opacity: ${unl ? '1' : '0.52'};">
+          const totDisp = st.total > 0 ? st.total : 6;
+          return `<button type="button" onclick="jumpToGradedLesson(${les.ch})" class="drawer-item ${isAct ? 'is-active' : ''}" style="opacity: ${unl ? '1' : '0.52'};">
             <span class="t-ctrl font-semibold truncate">${les.lcode} ${escapeHtml((typeof LESSON_SHORT_TITLES !== "undefined" && LESSON_SHORT_TITLES[les.ch]) || shortenCatalogTitle(les.title))}</span>
-            <span class="t-mono shrink-0" style="color: ${st.cleared ? 'var(--accent-mint-ink)' : 'var(--ink-muted)'};">${unl ? `${st.done}/${st.total}` : '🔒'}</span>
+            <span class="t-mono shrink-0" style="color: ${st.cleared ? 'var(--accent-mint-ink)' : 'var(--ink-muted)'};">${unl ? `${st.done}/${totDisp}` : '🔒'}</span>
           </button>`;
         }).join('')}
       </div>`;
@@ -1841,9 +1868,9 @@ function buildCatalogHtml() {
       (state.bookFilter === '全部' || ex.book === state.bookFilter) &&
       (`${ex.id} ${ex.chapter} ${ex.title} ${ex.page || ''}`).toLowerCase().includes(qStr)
     );
-    const listHtml = items.length ? items.map((ex) => `
+    const listHtml = items.length ? items.map((ex, idx) => `
       <button type="button" onclick="jumpFromDrawer('${ex.id}')" class="drawer-item ${state.activeId.textbook === ex.id ? 'is-active' : ''}">
-        <span class="t-ctrl truncate">${escapeHtml(ex.id)} ${escapeHtml(shortenCatalogTitle(ex.title))}</span>
+        <span class="t-ctrl truncate">${idx + 1}. ${escapeHtml(shortenCatalogTitle(ex.title))}</span>
         <span class="t-mono shrink-0" style="color: ${tbState.done[ex.id] ? 'var(--accent-mint-ink)' : 'var(--ink-muted)'};">${tbState.done[ex.id] ? '✓' : '›'}</span>
       </button>
     `).join('') : '<p class="t-ctrl text-center py-4" style="color: var(--ink-muted);">找不到符合例題</p>';
@@ -1874,7 +1901,7 @@ function buildCatalogHtml() {
           const subAll = vis.filter((x) => x.subCode === sc);
           const subDone = subAll.filter((x) => practiceState.done[x.id]).length;
           return `<button type="button" onclick="jumpToExtraSub('${sc}')" class="drawer-item ${state.activeSubCode === sc ? 'is-active' : ''}" style="background: var(--bg-card);">
-            <span class="t-ctrl truncate">${sc} ${escapeHtml(stitle)}</span>
+            <span class="t-ctrl truncate">${escapeHtml(stitle)}</span>
             <span class="t-mono shrink-0" style="color: var(--ink-muted);">${subDone}/${subAll.length}</span>
           </button>`;
         }).join('')}
@@ -1974,6 +2001,23 @@ function closeDrawers() {
   document.getElementById('drawerBackdrop')?.classList.remove('is-open');
   document.getElementById('catalogDrawer')?.classList.remove('is-open');
   document.getElementById('notesDrawer')?.classList.remove('is-open');
+}
+
+
+async function jumpToGradedLesson(ch) {
+  if (!isChapterUnlocked(ch)) {
+    showToast('請先完成上一課全部題目', true);
+    return;
+  }
+  if (!_v7LoadedModules.quest) {
+    await ensureModuleQuestionsLoaded('quest', false, false);
+  }
+  const chItems = (typeof LEVELS !== 'undefined' ? LEVELS : []).filter((x) => x.ch === ch);
+  const target = chItems.find((x) => !state.completed[x.id]) || chItems[0];
+  if (target) {
+    selectQuestion(target.id, true);
+  }
+  closeDrawers();
 }
 
 function jumpFromDrawer(targetId) {

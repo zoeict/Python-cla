@@ -77,7 +77,7 @@ function isIdTokenExpiredLocally(tok) {
 
 async function callCloudGrader(payload) {
   const url = getGasUrl();
-  if (!url) return { status: 'no_gas', message: '尚未設定 Google Apps Script 網址。' };
+  if (!url) return { status: 'no_gas', message: '尚未設定雲端服務網址。' };
 
   const isGradeReq = payload && (payload.action === 'grade' || payload.action === 'submit_and_grade');
   const idToken = payload.idToken || getIdToken();
@@ -137,6 +137,21 @@ async function logBlockedPasteInstant(contextLabel, itemId) {
 }
 
 // --- Dynamic Cloud Question Bank Loader ---
+
+function resetLoadedModulesCache() {
+  _v7LoadedModules.quest = false;
+  _v7LoadedModules.textbook = false;
+  _v7LoadedModules.practice = false;
+  try {
+    const toDel = [];
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const k = sessionStorage.key(i);
+      if (k && k.startsWith('pl_qcache_')) toDel.push(k);
+    }
+    toDel.forEach((k) => sessionStorage.removeItem(k));
+  } catch (e) {}
+}
+
 const _v7LoadedModules = { quest: false, textbook: false, practice: false };
 const _v7LoadingPromises = {};
 

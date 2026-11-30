@@ -105,7 +105,7 @@
     }
   };
 
-  let enabled = true;
+  let enabled = (() => { try { return localStorage.getItem(STORAGE_KEY) !== '0'; } catch (e) { return true; } })();
 
   let hideTimer = null;
   let frameTimer = null;
