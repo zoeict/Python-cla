@@ -286,7 +286,6 @@ function signOutUser() {
   } catch (e) {}
   document.getElementById('sw-showAnswer')?.classList.remove('is-on');
   applyLoggedInUser(null);
-  if (typeof renderLockedLeaderboards === 'function') renderLockedLeaderboards();
   renderHomeProfile({ hasGrades: false, grades: {} });
   updateProgrammingRadar({}, {}, {});
   syncHomeProgress();
@@ -642,18 +641,7 @@ function populateTeacherStudentSelect(list) {
   const sel = document.getElementById('homeTeacherStudentSelect');
   if (!sel || !Array.isArray(list)) return;
   const prev = sel.value;
-  const parseStuKey = (lbl) => {
-    const m = String(lbl || '').trim().match(/^(\S+)\s+(\d+)號/);
-    return m ? { cls: m[1].toUpperCase(), no: Number(m[2]), raw: String(lbl || '') } : { cls: 'ZZZ', no: 9999, raw: String(lbl || '') };
-  };
-  const sorted = list.slice().sort((a, b) => {
-    const ka = parseStuKey(a.label);
-    const kb = parseStuKey(b.label);
-    if (ka.cls !== kb.cls) return ka.cls.localeCompare(kb.cls, undefined, { numeric: true });
-    if (ka.no !== kb.no) return ka.no - kb.no;
-    return ka.raw.localeCompare(kb.raw);
-  });
-  sel.innerHTML = '<option value="">檢視本人</option>' + sorted.map((s) =>
+  sel.innerHTML = '<option value="">檢視本人</option>' + list.map((s) =>
     `<option value="${escapeHtml(s.email)}">${escapeHtml(s.label)}</option>`
   ).join('');
   if (prev) sel.value = prev;
@@ -682,15 +670,14 @@ async function onTeacherSelectStudent(email) {
   }
   const idToken = getIdToken();
   if (!idToken) return;
-  const targetEm = state.selectedTargetEmail;
-  const res = await callCloudGrader({ action: 'load_progress', idToken, targetEmail: targetEm });
+  const res = await callCloudGrader({ action: 'load_progress', idToken, targetEmail: state.selectedTargetEmail });
   if (res && (res.status === 'success' || res.status === 'ok' || res.ok) && res.progress) {
-    _teacherStudentProgCache[targetEm] = {
+    _teacherStudentProgCache[state.selectedTargetEmail] = {
       completed: res.progress.completed || {},
       tbDone: res.progress.tbDone || {},
       practiceDone: res.progress.practiceDone || {}
     };
-    if (state.selectedTargetEmail === targetEm) {
+    if (state.selectedTargetEmail === key) {
       updateProgrammingRadar(res.progress.completed || {}, res.progress.tbDone || {}, res.progress.practiceDone || {});
     }
   }
@@ -784,7 +771,6 @@ async function switchTab(tabName) {
   if (!_v7LoadedModules[mod]) {
     showPracticeLoadingState();
     await ensureModuleQuestionsLoaded(mod, false, false);
-    if (state.tab !== tabName) return;
   }
 
   // Always jump to first uncompleted question if user hasn't manually picked one yet
@@ -973,7 +959,7 @@ function renderSegmentedQuestionNav(list, activeId, autoSyncPage = true) {
     rangeEl?.classList.add('hidden');
     row2El.classList.add('hidden');
     inlineEl.classList.remove('hidden');
-    inlineEl.innerHTML = list.map((q, idx) => {
+    inlineEl.innerHTML = list.map((q) => {
       const isAct = q.id === activeId;
       const passed = isItemPassed(q);
       const locked = !isChapterUnlocked(q.ch);
@@ -981,8 +967,7 @@ function renderSegmentedQuestionNav(list, activeId, autoSyncPage = true) {
       if (locked) cls.push('is-locked');
       if (isAct) cls.push('is-active');
       else if (passed) cls.push('is-passed');
-      const label = String(idx + 1);
-      return `<button type="button" title="${escapeHtml(q.id)}" aria-label="${escapeHtml(q.id)}" class="${cls.join(' ')}" data-qid="${escapeHtml(q.id)}" onclick="selectQuestion(this.dataset.qid, true)">${escapeHtml(label)}${locked ? '🔒' : ''}</button>`;
+      return `<button type="button" class="${cls.join(' ')}" data-qid="${escapeHtml(q.id)}" onclick="selectQuestion(this.dataset.qid, true)">${escapeHtml(q.id)}${locked ? ' 🔒' : ''}</button>`;
     }).join('');
     return;
   }
@@ -1374,10 +1359,7 @@ function renderDryRunTable() {
 async function runCode(isSubmit) {
   const q = getActiveQuestion();
   if (!q) return;
-  const reqTab = state.tab;
-  const reqQId = q.id;
-  const isSameCodeView = () => state.tab === reqTab && getActiveQuestion()?.id === reqQId;
-  const isTb = reqTab === 'textbook';
+  const isTb = state.tab === 'textbook';
   const code = document.getElementById('codeEditor').value;
   const stdinVal = document.getElementById('stdinInput').value;
   const outEl = document.getElementById('stdoutOutput');
@@ -1426,7 +1408,6 @@ async function runCode(isSubmit) {
     setBadge('執行中', 'info');
     if (window.MascotOEI) window.MascotOEI.react('run', '全速執行你嘅 Python 程式中，請稍候...', 8000);
     const res = await runPythonCode(code, stdinVal, isTb ? '' : (q.checkFile || ''));
-    if (!isSameCodeView()) return;
     outEl.textContent = res.ok ? (res.output || '（執行成功，無輸出）') : `執行錯誤：${res.error}`;
     setBadge(res.ok ? '執行完成' : '執行錯誤', res.ok ? 'info' : 'err');
     if (isTb) {
@@ -1483,11 +1464,6 @@ async function runCode(isSubmit) {
     });
     state.lastPasteBlocked = false;
     applyAuthoritativeGradeResult(cloudRes);
-    if (cloudRes && cloudRes.status === 'ok' && cloudRes.passed) {
-      tbState.done[q.id] = true;
-      state.passedCode[q.id] = code;
-    }
-    if (!isSameCodeView()) { refreshPracticeBadgesOnly(); return; }
     if (!cloudRes || cloudRes.status !== 'ok') {
       setBadge('連線異常', 'err');
       outEl.textContent = (cloudRes && cloudRes.message) || '雲端批改失敗，請稍後再試。';
@@ -1536,12 +1512,7 @@ async function runCode(isSubmit) {
     });
     state.lastPasteBlocked = false;
     applyAuthoritativeGradeResult(cloudRes);
-    if (cloudRes && cloudRes.status === 'ok' && cloudRes.passed) {
-      state.completed[q.id] = true;
-      state.passedCode[q.id] = code;
-    }
-    if (!isSameCodeView()) { refreshPracticeBadgesOnly(); return; }
-    if (!cloudRes || cloudRes.status !== 'ok') {
+    if (cloudRes.status !== 'ok') {
       setBadge('連線異常', 'err');
       outEl.textContent = cloudRes.message || '雲端批改失敗';
       playError();
@@ -1599,8 +1570,6 @@ async function renderDebugQuiz(q) {
 
   let teachAns = null;
   if (isTeacherUser() && state.teacherShowAnswer) {
-    document.getElementById('dqOptsA').innerHTML = '<div class="t-mono py-2" style="color: var(--ink-muted);">載入老師答案中...</div>';
-    if (_dqHasPartB) document.getElementById('dqOptsB').innerHTML = '';
     const res = await fetchTeacherAnswer('level', q.id);
     const curQ = getActiveQuestion();
     if (!curQ || curQ.id !== q.id) return;
@@ -1690,12 +1659,9 @@ async function submitDqUnified() {
     }
 
     applyAuthoritativeGradeResult(res);
-    if (res && res.status === 'ok' && res.passed) {
-      state.completed[q.id] = true;
-    }
-    if (state.tab !== 'graded' || getActiveQuestion()?.id !== q.id) { refreshPracticeBadgesOnly(); return; }
 
     if (res && res.status === 'ok' && res.passed) {
+      state.completed[q.id] = true;
       document.getElementById('dqPassedBadge').classList.remove('hidden');
       document.getElementById('dqNextBtn')?.classList.remove('hidden');
       const notes = [res.debugAns, res.compareAns].filter(Boolean).join('\n');
@@ -1707,8 +1673,7 @@ async function submitDqUnified() {
       handleGradedLessonClearCheck(q, beforeCleared);
     } else {
       playError();
-      const isSysErr = !res || res.status !== 'ok';
-      if (window.MascotOEI) window.MascotOEI.react(isSysErr ? 'alert' : 'wrong', isSysErr ? ((res && res.message) || '連線出咗少少問題，請稍後再試。') : '');
+      if (window.MascotOEI) window.MascotOEI.react('wrong');
       fb.style.background = 'var(--accent-err-soft)';
       fb.style.color = 'var(--accent-err)';
       let hintMsg = (res && res.message) || '答案未完全正確，請再追蹤程式碼。';
@@ -1783,9 +1748,6 @@ async function submitDryRunFindOut() {
     applyAuthoritativeGradeResult(res);
     if (res && res.status === 'ok' && res.passed) {
       state.completed[q.id] = true;
-    }
-    if (state.tab !== 'graded' || getActiveQuestion()?.id !== q.id) { refreshPracticeBadgesOnly(); return; }
-    if (res && res.status === 'ok' && res.passed) {
       document.getElementById('drPassedBadge').classList.remove('hidden');
       document.getElementById('drNextBtn')?.classList.remove('hidden');
       fb.style.background = 'var(--accent-mint-soft)';
@@ -1795,12 +1757,11 @@ async function submitDryRunFindOut() {
       refreshPracticeBadgesOnly();
       handleGradedLessonClearCheck(q, beforeCleared);
     } else {
-      const isSysErr = !res || res.status !== 'ok';
       fb.style.background = 'var(--accent-err-soft)';
       fb.style.color = 'var(--accent-err)';
       fb.textContent = (res && res.message) || '輸出未完全相符，請再逐行檢查。';
       playError();
-      if (window.MascotOEI) window.MascotOEI.react(isSysErr ? 'alert' : 'wrong', isSysErr ? ((res && res.message) || '連線出咗少少問題，請稍後再試。') : '');
+      if (window.MascotOEI) window.MascotOEI.react('wrong');
     }
   } finally {
     _drBusy = false;
@@ -1827,7 +1788,6 @@ async function renderExtraQuestion(q) {
   let teachAns = null;
   const expBox = document.getElementById('mcqExplanationBox');
   if (showTeach) {
-    document.getElementById('mcqOptionsGrid').innerHTML = '<div class="t-mono py-2" style="color: var(--ink-muted);">載入老師答案中...</div>';
     const res = await fetchTeacherAnswer('practice', q.id);
     const curQ = getActiveQuestion();
     if (!curQ || curQ.id !== q.id) return;
@@ -1868,81 +1828,8 @@ async function renderExtraQuestion(q) {
   } else {
     grid.classList.add('hidden');
     shortWrap.classList.remove('hidden');
-    const isPyShort = isExtraPyQuestion(q);
-    const pyBar = document.getElementById('extraPyToolbar');
-    const pyOut = document.getElementById('extraPyOutput');
-    const skBtn = document.getElementById('extraLoadSkeletonBtn');
-    if (pyBar) pyBar.classList.toggle('hidden', !isPyShort);
-    if (pyOut) { pyOut.classList.add('hidden'); pyOut.textContent = ''; }
-    if (skBtn) skBtn.classList.toggle('hidden', !(isPyShort && extractExtraPySkeleton(q)));
-    shortInp.rows = isPyShort ? 7 : 4;
-    shortInp.placeholder = isPyShort
-      ? '請親手編寫 Python 程式碼（可先按上方「執行測試」用 Pyodide 實跑）...'
-      : (q.mode === 'output' ? '請輸入預期輸出結果（多行請換行）...' : '請親手輸入偽代碼或完整分析答案（至少 10 字，已啟用防貼上保護）...');
-    shortInp.value = (showTeach && teachAns) ? (teachAns.expected || teachAns.ans || '') : (loadDraft('extra', q.id) || '');
+    shortInp.value = (showTeach && teachAns) ? (teachAns.expected || teachAns.ans || '') : '';
     markAuditSystemFill(shortInp.value);
-  }
-}
-
-
-function isExtraPyQuestion(q) {
-  if (!q || q.mode !== 'short') return false;
-  if (q.shortKind === 'py') return true;
-  if (/-PY-/i.test(String(q.id || ''))) return true;
-  return /```python/i.test(String(q.stem || '')) && /Python/i.test(String(q.stem || ''));
-}
-
-function extractExtraPySkeleton(q) {
-  if (!q || !q.stem) return '';
-  const m = String(q.stem).match(/```python\s*\n([\s\S]*?)```/);
-  return m ? m[1].trim() : '';
-}
-
-function insertExtraPyCode(str) {
-  const el = document.getElementById('extraShortInput');
-  if (!el) return;
-  const s = el.selectionStart || 0;
-  const e = el.selectionEnd || 0;
-  el.value = el.value.slice(0, s) + str + el.value.slice(e);
-  _silentAudit.keystrokes += Math.max(1, String(str || '').length);
-  markAuditSystemFill(el.value);
-  el.focus();
-  el.selectionStart = el.selectionEnd = s + str.length;
-}
-
-function loadExtraPySkeleton() {
-  const q = getActiveQuestion();
-  const sk = extractExtraPySkeleton(q);
-  const el = document.getElementById('extraShortInput');
-  if (el && sk) {
-    el.value = sk;
-    markAuditSystemFill(el.value);
-    showToast('已載入題目程式碼骨架');
-  }
-}
-
-async function runExtraPyTest() {
-  const q = getActiveQuestion();
-  if (!q) return;
-  const code = (document.getElementById('extraShortInput')?.value || '').trim();
-  const outEl = document.getElementById('extraPyOutput');
-  const btn = document.getElementById('extraRunPyBtn');
-  if (!code) { showToast('請先輸入 Python 程式碼', true); return; }
-  if (outEl) { outEl.classList.remove('hidden'); outEl.textContent = 'Pyodide 執行中...'; }
-  if (btn) btn.disabled = true;
-  try {
-    if (!state.pyodide) await initPyodideEngine();
-    const res = await runPythonCode(code, q.pyStdin || '');
-    if (outEl) {
-      outEl.style.color = res.ok ? 'var(--ink-primary)' : 'var(--accent-err)';
-      outEl.textContent = res.ok
-        ? ('▶ 執行輸出：\n' + (res.output || '（程式成功執行，無輸出）'))
-        : ('✗ 執行錯誤：\n' + res.error);
-    }
-    if (res.ok) playTone(520, 0.05);
-    else playError();
-  } finally {
-    if (btn) btn.disabled = false;
   }
 }
 
@@ -1966,25 +1853,9 @@ async function submitExtraAnswer() {
     const val = (document.getElementById('extraShortInput').value || '').trim();
     if (!val) { showToast('請先輸入答案', true); return; }
     payload = { action: 'grade', kind: q.mode === 'output' ? 'practice_output' : 'practice_short', id: q.id, userAns: val };
-    if (q.mode === 'short' && isExtraPyQuestion(q)) {
-      const pyOutEl = document.getElementById('extraPyOutput');
-      if (pyOutEl) { pyOutEl.classList.remove('hidden'); pyOutEl.textContent = '正在以 Pyodide 實跑程式碼...'; }
-      if (!state.pyodide) await initPyodideEngine();
-      const pyRes = await runPythonCode(val, q.pyStdin || '');
-      if (pyOutEl) {
-        pyOutEl.style.color = pyRes.ok ? 'var(--ink-primary)' : 'var(--accent-err)';
-        pyOutEl.textContent = pyRes.ok
-          ? ('▶ 執行輸出：\n' + (pyRes.output || '（程式成功執行，無輸出）'))
-          : ('✗ 執行錯誤：\n' + pyRes.error);
-      }
-      payload.pyOutput = pyRes.ok ? pyRes.output : '';
-      payload.pyError = pyRes.ok ? '' : pyRes.error;
-    }
   }
 
-  const exBtn = document.getElementById('extraSubmitBtn');
   state.extraBusy = true;
-  if (exBtn) { exBtn.disabled = true; const sp = exBtn.querySelector('span'); if (sp) sp.textContent = '批改中...'; }
   fb.classList.remove('hidden');
   fb.style.background = 'var(--accent-cyan-soft)';
   fb.style.color = 'var(--accent-cyan-ink)';
@@ -2011,10 +1882,6 @@ async function submitExtraAnswer() {
       }
     });
     applyAuthoritativeGradeResult(res);
-    if (res && res.status === 'ok' && res.passed) {
-      practiceState.done[q.id] = true;
-    }
-    if (state.tab !== 'extra' || getActiveQuestion()?.id !== q.id) { refreshPracticeBadgesOnly(); return; }
     if (!res || res.status !== 'ok') {
       fb.style.background = 'var(--accent-err-soft)';
       fb.style.color = 'var(--accent-err)';
@@ -2027,24 +1894,19 @@ async function submitExtraAnswer() {
       practiceState.done[q.id] = true;
       fb.style.background = 'var(--accent-mint-soft)';
       fb.style.color = 'var(--accent-mint-ink)';
-      const passHeading = (q.mode === 'short' || res.selfCheck)
-        ? '✓ 已提交作答，請對照下方參考答案自評'
-        : '✓ 答對！已同步過關紀錄。';
-      fb.innerHTML = `<div>${passHeading}</div>` + (res.explain ? `<div class="mt-2 pt-2 hairline-t font-normal" style="color: var(--ink-primary);">${renderPracticeMd(res.explain)}</div>` : '');
+      fb.innerHTML = `<div>✓ 答對！已同步過關紀錄。</div>` + (res.explain ? `<div class="mt-2 pt-2 hairline-t font-normal" style="color: var(--ink-primary);">${renderPracticeMd(res.explain)}</div>` : '');
       playSuccess();
       if (window.MascotOEI) window.MascotOEI.react('pass');
       refreshPracticeBadgesOnly();
     } else {
       fb.style.background = 'var(--accent-err-soft)';
       fb.style.color = 'var(--accent-err)';
-      const failHeading = (res && res.message) ? escapeHtml(res.message) : '✗ 答案未正確，請再試一次。';
-      fb.innerHTML = `<div>${failHeading}</div>` + (res.explain ? `<div class="mt-2 pt-2 hairline-t font-normal" style="color: var(--ink-primary);">${renderPracticeMd(res.explain)}</div>` : '');
+      fb.innerHTML = `<div>✗ 答案未正確，請再試一次。</div>` + (res.explain ? `<div class="mt-2 pt-2 hairline-t font-normal" style="color: var(--ink-primary);">${renderPracticeMd(res.explain)}</div>` : '');
       playError();
       if (window.MascotOEI) window.MascotOEI.react('wrong');
     }
   } finally {
     state.extraBusy = false;
-    if (exBtn) { exBtn.disabled = false; const sp = exBtn.querySelector('span'); if (sp) sp.textContent = '提交批改'; }
   }
 }
 
@@ -2281,14 +2143,6 @@ function bindSecurityAndErgonomics() {
     el.dataset.secBound = '1';
 
     el.addEventListener('keydown', (e) => {
-      if (id === 'extraShortInput' && e.key === 'Tab') {
-        const q = getActiveQuestion();
-        if (q && isExtraPyQuestion(q)) {
-          e.preventDefault();
-          insertExtraPyCode('    ');
-          return;
-        }
-      }
       if (id === 'codeEditor') {
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
           e.preventDefault();
@@ -2347,9 +2201,9 @@ function bindSecurityAndErgonomics() {
         _silentAudit.programmaticInject = true;
       }
       _silentAudit.lastLen = curLen;
-      if ((id === 'drAnsInput' || id === 'extraShortInput') && !(isTeacherUser() && state.teacherShowAnswer)) {
+      if (id === 'drAnsInput' && !(isTeacherUser() && state.teacherShowAnswer)) {
         const q = getActiveQuestion();
-        if (q) saveDraft(id === 'drAnsInput' ? 'dr' : 'extra', q.id, el.value);
+        if (q) saveDraft('dr', q.id, el.value);
       }
     });
   });

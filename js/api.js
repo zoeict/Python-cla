@@ -81,12 +81,6 @@ async function callCloudGrader(payload) {
 
   const isGradeReq = payload && (payload.action === 'grade' || payload.action === 'submit_and_grade');
   const idToken = payload.idToken || getIdToken();
-  const isPublicAction = payload && (payload.action === 'getAppConfig' || payload.action === 'getLeaderboard');
-  if (!isPublicAction && idToken && isIdTokenExpiredLocally(idToken)) {
-    const expMsg = 'Google 登入憑證已過期，請重新登入以繼續同步進度（本地作答已保留）。';
-    if (typeof promptReloginModal === 'function') promptReloginModal(expMsg);
-    return { status: 'error', expired: true, message: expMsg };
-  }
 
   const graderPayload = {
     ...payload,
@@ -195,12 +189,7 @@ function _hydrateLoadedModule(mod, items) {
 async function ensureModuleQuestionsLoaded(mod, forceReload = false, silent = false) {
   if (!forceReload && _v7LoadedModules[mod]) return true;
   const token = getIdToken();
-  if (!token || isIdTokenExpiredLocally(token)) {
-    if (!silent && state.student && typeof promptReloginModal === 'function') {
-      promptReloginModal('Google 登入憑證已過期，請重新登入以載入題庫。');
-    }
-    return false;
-  }
+  if (!token || isIdTokenExpiredLocally(token)) return false;
 
   if (!forceReload) {
     try {
@@ -329,28 +318,12 @@ async function fetchAppConfig() {
   }
 }
 
-function renderLockedLeaderboards() {
-  const lockHtml = '<div class="py-5 text-center t-mono" style="color: var(--ink-muted);">🔒 請先登入學校 Google 帳戶查看排行榜</div>';
-  const b1 = document.getElementById('lbOverallBody');
-  const b2 = document.getElementById('lbSelfBody');
-  if (b1) b1.innerHTML = lockHtml;
-  if (b2) b2.innerHTML = lockHtml;
-  document.getElementById('lbOverallMy')?.classList.add('hidden');
-  document.getElementById('lbSelfMy')?.classList.add('hidden');
-}
-
 async function fetchHomeLeaderboard() {
+  const email = state.student ? state.student.email : '';
   const idToken = getIdToken();
-  if (!state.student || !idToken || isIdTokenExpiredLocally(idToken)) {
-    renderLockedLeaderboards();
-    return;
-  }
-  const email = state.student.email || '';
   const res = await callCloudGrader({ action: 'getLeaderboard', email, idToken });
   if (res && res.ok && res.leaderboards && typeof renderHomeLeaderboards === 'function') {
     renderHomeLeaderboards(res.leaderboards, res.myRank || {});
-  } else {
-    renderLockedLeaderboards();
   }
 }
 
