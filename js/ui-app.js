@@ -86,6 +86,10 @@ function renderThemeUI() {
 function toggleTheme() {
   state.theme = state.theme === 'light' ? 'dark' : 'light';
   renderThemeUI();
+  const verEl = document.getElementById('homeVersionLabel');
+  const updEl = document.getElementById('homeUpdatedAt');
+  if (verEl && typeof APP_VERSION_LABEL !== 'undefined') verEl.textContent = APP_VERSION_LABEL;
+  if (updEl && typeof APP_UPDATED_AT !== 'undefined') updEl.textContent = APP_UPDATED_AT;
 }
 
 // --- Persistent Desktop Sidebar vs Mobile Slide-Out Drawer ---

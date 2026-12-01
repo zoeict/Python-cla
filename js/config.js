@@ -1,7 +1,9 @@
 // =========================================================================
 // PYTHON LAB v7.1 — CONFIG, CONSTANTS & GLOBAL STATE
 // =========================================================================
-const APP_VERSION = '2026.12.01-v8.14';
+const APP_VERSION = '2026.12.01-v8.14.1';
+const APP_VERSION_LABEL = 'Python Lab V1';
+const APP_UPDATED_AT = '2026-12-01  16:45:19';
 
 const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxH9ECHTX-6AmQspSoqz-XTyF50q81NGJPFUzJhOvneoPaC48okmOkAn8nNQ26OmdbV/exec";
 const GOOGLE_CLIENT_ID = "13333491283-9l610elv8e5vqglneb26nq9risf8i11a.apps.googleusercontent.com";
