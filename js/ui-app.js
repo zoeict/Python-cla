@@ -941,16 +941,6 @@ function setQuestionNavPage(pageIdx) {
   }
 }
 
-function getGradedQuestionNum(q) {
-  if (!q) return 1;
-  if (typeof LEVELS !== 'undefined' && Array.isArray(LEVELS)) {
-    const chList = LEVELS.filter((x) => x.ch === q.ch);
-    const idx = chList.findIndex((x) => x.id === q.id);
-    if (idx >= 0) return idx + 1;
-  }
-  return Number(q.tier) || 1;
-}
-
 function renderSegmentedQuestionNav(list, activeId, autoSyncPage = true) {
   const rangeEl = document.getElementById('questionRangeTabs');
   const inlineEl = document.getElementById('questionInlineChips');
@@ -965,12 +955,12 @@ function renderSegmentedQuestionNav(list, activeId, autoSyncPage = true) {
     return;
   }
 
-  // Graded Practice: strictly 1 single row (chips sit inline in Row 1, clean 1..6 numbering)
+  // Graded Practice: strictly 1 single row (chips sit inline in Row 1)
   if (state.tab === 'graded') {
     rangeEl?.classList.add('hidden');
     row2El.classList.add('hidden');
     inlineEl.classList.remove('hidden');
-    inlineEl.innerHTML = list.map((q) => {
+    inlineEl.innerHTML = list.map((q, idx) => {
       const isAct = q.id === activeId;
       const passed = isItemPassed(q);
       const locked = !isChapterUnlocked(q.ch);
@@ -978,9 +968,8 @@ function renderSegmentedQuestionNav(list, activeId, autoSyncPage = true) {
       if (locked) cls.push('is-locked');
       if (isAct) cls.push('is-active');
       else if (passed) cls.push('is-passed');
-      const num = getGradedQuestionNum(q);
-      const tip = String(q.title || '').replace(/^程度[一二三四五六1-6][：:]\s*/, '');
-      return `<button type="button" title="${escapeHtml(tip)}" class="${cls.join(' ')}" data-qid="${escapeHtml(q.id)}" onclick="selectQuestion(this.dataset.qid, true)">${num}${locked ? ' 🔒' : ''}</button>`;
+      const numLabel = String(idx + 1);
+      return `<button type="button" title="${escapeHtml(q.id)}" class="${cls.join(' ')}" data-qid="${escapeHtml(q.id)}" onclick="selectQuestion(this.dataset.qid, true)">${numLabel}${locked ? ' 🔒' : ''}</button>`;
     }).join('');
     return;
   }
@@ -1098,9 +1087,11 @@ async function renderCodingWorkbench(q) {
 
   const tbPool = isTb ? getFullTabList() : [];
   const tbIdx = isTb ? tbPool.findIndex((x) => x.id === q.id) : -1;
+  const chList = !isTb ? (typeof LEVELS !== 'undefined' ? LEVELS : []).filter((x) => x.ch === q.ch) : [];
+  const chIdx = !isTb ? chList.findIndex((x) => x.id === q.id) : -1;
   const cleanTitle = isTb
     ? `第 ${tbIdx >= 0 ? tbIdx + 1 : 1} 題 · ${shortenCatalogTitle(q.title)}`
-    : `${getGradedQuestionNum(q)}. ${String(q.title || '').replace(/^程度[一二三四五六1-6][：:]\s*/, '')}`;
+    : `${chIdx >= 0 ? chIdx + 1 : (q.tier || 1)}. ${String(q.title || '').replace(/^程度[一二三四五六1-6][：:]\s*/, '')}`;
   document.getElementById('codeTitle').textContent = cleanTitle;
   document.getElementById('codePrompt').textContent = isTb ? (q.taskPrompt || q.concept || '') : (q.prompt || '');
   document.getElementById('codeFilename').textContent = isTb ? 'solution.py' : `${q.lcode || q.id}_${q.tier || 1}.py`;
@@ -1566,7 +1557,8 @@ async function renderDebugQuiz(q) {
   state.selectedMcqB = null;
   _dqHasPartB = Boolean(Array.isArray(q.compareMcqOptions) && q.compareMcqOptions.length > 0);
 
-  document.getElementById('dqTitle').textContent = `${getGradedQuestionNum(q)}. ${String(q.title || '空運行與算法分析').replace(/^程度[一二三四五六1-6][：:]\s*/, '')}`;
+  const dqChIdx = (typeof LEVELS !== 'undefined' ? LEVELS : []).filter((x) => x.ch === q.ch).findIndex((x) => x.id === q.id);
+  document.getElementById('dqTitle').textContent = `${dqChIdx >= 0 ? dqChIdx + 1 : (q.tier || 5)}. ${q.title || '空運行與算法分析'}`;
   document.getElementById('dqPassedBadge').classList.toggle('hidden', !state.completed[q.id]);
   document.getElementById('dqNextBtn')?.classList.toggle('hidden', !state.completed[q.id]);
 
@@ -1708,7 +1700,8 @@ let _drBusy = false;
 async function renderDryRunFindOut(q) {
   _drBusy = false;
   resetSilentAudit(q.id, '');
-  document.getElementById('drTitle').textContent = `${getGradedQuestionNum(q)}. ${String(q.title || '空運行找輸出').replace(/^程度[一二三四五六1-6][：:]\s*/, '')}`;
+  const drChIdx = (typeof LEVELS !== 'undefined' ? LEVELS : []).filter((x) => x.ch === q.ch).findIndex((x) => x.id === q.id);
+  document.getElementById('drTitle').textContent = `${drChIdx >= 0 ? drChIdx + 1 : (q.tier || 6)}. ${q.title || '空運行找輸出'}`;
   document.getElementById('drPassedBadge').classList.toggle('hidden', !state.completed[q.id]);
   document.getElementById('drNextBtn')?.classList.toggle('hidden', !state.completed[q.id]);
   document.getElementById('drPrompt').textContent = q.prompt || '請追蹤以下程式碼並輸入準確輸出：';
@@ -2236,7 +2229,19 @@ window.addEventListener('DOMContentLoaded', () => {
   initPyodideEngine();
 
   if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let swReloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || swReloading) return;
+      swReloading = true;
+      window.location.reload();
+    });
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+      reg.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) reg.update().catch(() => {});
+      });
+    }).catch(() => {});
   }
 
   let saved = null;

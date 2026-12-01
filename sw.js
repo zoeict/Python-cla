@@ -1,4 +1,4 @@
-const CACHE_NAME = 'python-lab-v8-13-4';
+const CACHE_NAME = 'python-lab-v8-14-0';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -53,8 +53,10 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.hostname.includes('script.google.com') || url.hostname.includes('accounts.google.com')) return;
 
+  const isNav = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
+  const netReq = isNav ? new Request(req, { cache: 'no-cache' }) : req;
   event.respondWith(
-    fetch(req)
+    fetch(netReq)
       .then((res) => {
         if (res && res.status === 200 && url.origin === self.location.origin) {
           const clone = res.clone();

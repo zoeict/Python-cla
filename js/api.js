@@ -96,22 +96,52 @@ async function callCloudGrader(payload) {
     } : {})
   };
 
-  try {
-    const resp = await fetch(url, {
-      method: 'POST',
-      redirect: 'follow',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(graderPayload)
-    });
-    if (!resp.ok) return { status: 'error', message: `雲端連線失敗（HTTP ${resp.status}）` };
-    const data = await resp.json();
-    if (data && data.expired) {
-      if (typeof promptReloginModal === 'function') promptReloginModal(data.message || '登入憑證已過期，請重新登入。');
+  const maxAttempts = isGradeReq ? 2 : 1;
+  let lastErr = { status: 'error', message: '未能連線至雲端伺服器，請檢查網絡。' };
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 25000) : null;
+    try {
+      const resp = await fetch(url, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(graderPayload),
+        ...(ctrl ? { signal: ctrl.signal } : {})
+      });
+      if (!resp.ok) {
+        lastErr = { status: 'error', message: `雲端連線失敗（HTTP ${resp.status}）` };
+        if (attempt < maxAttempts && resp.status >= 500) {
+          await new Promise((r) => setTimeout(r, 1500));
+          continue;
+        }
+        return lastErr;
+      }
+      const data = await resp.json();
+      if (data && data.expired) {
+        if (typeof promptReloginModal === 'function') promptReloginModal(data.message || '登入憑證已過期，請重新登入。');
+        return data;
+      }
+      const isBusy = Boolean(data && (data.busy || (data.status === 'error' && String(data.message || '').includes('系統繁忙'))));
+      if (isBusy && attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 1500));
+        continue;
+      }
+      return data || { status: 'error', message: '雲端回應格式異常。' };
+    } catch (e) {
+      const isTimeout = e && e.name === 'AbortError';
+      lastErr = { status: 'error', message: isTimeout ? '雲端回應逾時，請稍後再試。' : '未能連線至雲端伺服器，請檢查網絡。' };
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 1500));
+        continue;
+      }
+      return lastErr;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
-    return data || { status: 'error', message: '雲端回應格式異常。' };
-  } catch (e) {
-    return { status: 'error', message: '未能連線至雲端伺服器，請檢查網絡。' };
   }
+  return lastErr;
 }
 
 async function logBlockedPasteInstant(contextLabel, itemId) {
