@@ -83,13 +83,16 @@ function renderThemeUI() {
   }
 }
 
-function toggleTheme() {
-  state.theme = state.theme === 'light' ? 'dark' : 'light';
-  renderThemeUI();
+function syncVersionMetaUI() {
   const verEl = document.getElementById('homeVersionLabel');
   const updEl = document.getElementById('homeUpdatedAt');
   if (verEl && typeof APP_VERSION_LABEL !== 'undefined') verEl.textContent = APP_VERSION_LABEL;
   if (updEl && typeof APP_UPDATED_AT !== 'undefined') updEl.textContent = APP_UPDATED_AT;
+}
+
+function toggleTheme() {
+  state.theme = state.theme === 'light' ? 'dark' : 'light';
+  renderThemeUI();
 }
 
 // --- Persistent Desktop Sidebar vs Mobile Slide-Out Drawer ---
@@ -915,6 +918,9 @@ function refreshPracticeBadgesOnly() {
 function handleGradedLessonClearCheck(q, beforeCleared) {
   const afterCleared = getChapterStats(q.ch).cleared;
   if (!beforeCleared && afterCleared) {
+    if (state.term2OpenByTeacher && isTerm1AllCleared() && !(typeof LEVELS !== 'undefined' && LEVELS.some((x) => Number(x.ch) >= 12))) {
+      ensureModuleQuestionsLoaded('quest', true, true);
+    }
     if (window.MascotOEI) window.MascotOEI.react('lesson_clear');
     const les = (typeof LESSONS !== 'undefined' ? LESSONS[q.ch - 1] : null);
     const lesName = les ? `${les.lcode} ${(typeof LESSON_SHORT_TITLES !== 'undefined' && LESSON_SHORT_TITLES[les.ch]) || ''}` : `第 ${q.ch} 課`;
@@ -1520,11 +1526,11 @@ async function runCode(isSubmit) {
     });
     state.lastPasteBlocked = false;
     applyAuthoritativeGradeResult(cloudRes);
-    if (cloudRes.status !== 'ok') {
+    if (!cloudRes || cloudRes.status !== 'ok') {
       setBadge('連線異常', 'err');
-      outEl.textContent = cloudRes.message || '雲端批改失敗';
+      outEl.textContent = (cloudRes && cloudRes.message) || '雲端批改失敗';
       playError();
-      if (window.MascotOEI) window.MascotOEI.react('alert', cloudRes.message || '雲端連線異常，請稍後再試。');
+      if (window.MascotOEI) window.MascotOEI.react('alert', (cloudRes && cloudRes.message) || '雲端連線異常，請稍後再試。');
       return;
     }
     outEl.textContent = (cloudRes.details || []).map((d) =>
@@ -1605,7 +1611,7 @@ async function renderDebugQuiz(q) {
   }
 
   const btn = document.getElementById('dqSubmitBtn');
-  if (btn) { btn.disabled = false; btn.querySelector('span').textContent = '提交批改'; }
+  if (btn) { btn.disabled = false; const sp = btn.querySelector('span'); if (sp) sp.textContent = '提交批改'; }
   document.getElementById('dqFeedback').classList.add('hidden');
 }
 
@@ -1628,7 +1634,7 @@ async function submitDqUnified() {
   const btn = document.getElementById('dqSubmitBtn');
   const fb = document.getElementById('dqFeedback');
   _dqBusy = true;
-  if (btn) { btn.disabled = true; btn.querySelector('span').textContent = '核對中...'; }
+  if (btn) { btn.disabled = true; const sp = btn.querySelector('span'); if (sp) sp.textContent = '核對中...'; }
   fb.classList.remove('hidden');
   fb.style.background = 'var(--accent-cyan-soft)';
   fb.style.color = 'var(--accent-cyan-ink)';
@@ -1694,7 +1700,7 @@ async function submitDqUnified() {
     }
   } finally {
     _dqBusy = false;
-    if (btn) { btn.disabled = false; btn.querySelector('span').textContent = '提交批改'; }
+    if (btn) { btn.disabled = false; const sp = btn.querySelector('span'); if (sp) sp.textContent = '提交批改'; }
   }
 }
 
@@ -1712,7 +1718,7 @@ async function renderDryRunFindOut(q) {
   document.getElementById('drCodeView').textContent = q.code || '';
   document.getElementById('drFeedback').classList.add('hidden');
   const btn = document.getElementById('drSubmitBtn');
-  if (btn) { btn.disabled = false; btn.querySelector('span').textContent = '提交核對'; }
+  if (btn) { btn.disabled = false; const sp = btn.querySelector('span'); if (sp) sp.textContent = '提交核對'; }
   const inp = document.getElementById('drAnsInput');
   if (isTeacherUser() && state.teacherShowAnswer) {
     const res = await fetchTeacherAnswer('level', q.id);
@@ -1735,7 +1741,7 @@ async function submitDryRunFindOut() {
   const btn = document.getElementById('drSubmitBtn');
   const fb = document.getElementById('drFeedback');
   _drBusy = true;
-  if (btn) { btn.disabled = true; btn.querySelector('span').textContent = '核對中...'; }
+  if (btn) { btn.disabled = true; const sp = btn.querySelector('span'); if (sp) sp.textContent = '核對中...'; }
   fb.classList.remove('hidden');
   fb.style.background = 'var(--accent-cyan-soft)';
   fb.style.color = 'var(--accent-cyan-ink)';
@@ -1775,7 +1781,7 @@ async function submitDryRunFindOut() {
     }
   } finally {
     _drBusy = false;
-    if (btn) { btn.disabled = false; btn.querySelector('span').textContent = '提交核對'; }
+    if (btn) { btn.disabled = false; const sp = btn.querySelector('span'); if (sp) sp.textContent = '提交核對'; }
   }
 }
 
@@ -1964,12 +1970,13 @@ function buildCatalogHtml() {
 
     return {
       title: '課本例題目錄',
+      listHtml,
       html: `
         <input type="text" data-cat-search="1" value="${escapeHtml(state.drawerSearch)}" oninput="onCatalogSearch(this)" placeholder="搜尋章節或關鍵字..." class="w-full surface-well px-3 py-2 t-ctrl outline-none" style="color: var(--ink-primary);" />
         <div class="flex flex-wrap gap-1.5">
           ${books.map((b) => `<button type="button" data-book="${escapeHtml(b)}" onclick="setTextbookBookFilter(this.dataset.book)" class="t-mono px-2.5 py-1 rounded-full border-0 cursor-pointer" style="background: ${state.bookFilter === b ? '#E6FF00' : 'var(--bg-well)'}; color: ${state.bookFilter === b ? '#111111' : 'var(--ink-primary)'}; font-weight: ${state.bookFilter === b ? '700' : '500'};">${labels[b]}</button>`).join('')}
         </div>
-        <div class="space-y-1.5">${listHtml}</div>
+        <div data-cat-list="1" class="space-y-1.5">${listHtml}</div>
       `
     };
   }
@@ -1998,9 +2005,10 @@ function buildCatalogHtml() {
 
   return {
     title: '額外操練課題',
+    listHtml,
     html: `
       <input type="text" data-cat-search="1" value="${escapeHtml(state.drawerSearch)}" oninput="onCatalogSearch(this)" placeholder="搜尋課題..." class="w-full surface-well px-3 py-2 t-ctrl outline-none" style="color: var(--ink-primary);" />
-      <div class="space-y-2">${listHtml}</div>
+      <div data-cat-list="1" class="space-y-2">${listHtml}</div>
     `
   };
 }
@@ -2020,19 +2028,19 @@ function renderCatalogIntoTargets() {
 function onCatalogSearch(inp) {
   const isEl = inp && typeof inp === 'object' && 'value' in inp;
   const val = isEl ? inp.value : inp;
-  const selStart = isEl ? inp.selectionStart : null;
-  const selEnd = isEl ? inp.selectionEnd : null;
-  const inDesktop = isEl && Boolean(inp.closest('#desktopCatalogSidebar'));
   state.drawerSearch = String(val || '').trim().toLowerCase();
-  renderCatalogIntoTargets();
-  const hostSel = inDesktop ? '#desktopCatalogBody [data-cat-search]' : '#catalogBody [data-cat-search]';
-  const nextInp = document.querySelector(hostSel);
-  if (nextInp) {
-    nextInp.value = String(val || '');
-    nextInp.focus();
-    if (selStart !== null && selEnd !== null) {
-      try { nextInp.setSelectionRange(selStart, selEnd); } catch (e) {}
-    }
+  const { listHtml } = buildCatalogHtml();
+  if (typeof listHtml === 'string') {
+    const list1 = document.querySelector('#catalogBody [data-cat-list="1"]');
+    const list2 = document.querySelector('#desktopCatalogBody [data-cat-list="1"]');
+    if (list1) list1.innerHTML = listHtml;
+    if (list2) list2.innerHTML = listHtml;
+    // Sync the paired search input (mobile <-> desktop) without touching the active input (preserves IME composition)
+    document.querySelectorAll('#catalogBody [data-cat-search], #desktopCatalogBody [data-cat-search]').forEach((el) => {
+      if (el !== inp && el.value !== String(val || '')) el.value = String(val || '');
+    });
+  } else {
+    renderCatalogIntoTargets();
   }
 }
 
@@ -2228,6 +2236,7 @@ function bindSecurityAndErgonomics() {
 // --- Boot Application ---
 window.addEventListener('DOMContentLoaded', () => {
   renderThemeUI();
+  syncVersionMetaUI();
   bindSecurityAndErgonomics();
   fetchAppConfig();
   initPyodideEngine();

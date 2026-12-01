@@ -75,11 +75,15 @@ def _hkdse_check_code(code_str, forbidden_calls):
     return json.dumps({"syntax_error": "", "issues": issues, "ai_flags": ai_flags})
 `;
 
-function resetVirtualFiles() {
+function resetVirtualFiles(extraCheckFile = '') {
   if (!state.pyodide) return;
   try {
     state.pyodide.FS.writeFile('data.txt', '10/06#Rainy\n11/06#Cloudy\n12/06#Sunny\n');
     state.pyodide.FS.writeFile('out.txt', 'Today is Monday.\n');
+    const cf = String(extraCheckFile || '').trim();
+    if (cf && cf !== 'data.txt' && cf !== 'out.txt') {
+      try { state.pyodide.FS.unlink(cf); } catch (e2) {}
+    }
   } catch (e) {}
 }
 
@@ -134,7 +138,7 @@ async function runPythonCode(code, stdinStr, checkFile = '') {
     return { ok: false, error: 'Python 3 引擎正在載入中，請稍候數秒再試。', output: '' };
   }
   try {
-    resetVirtualFiles();
+    resetVirtualFiles(checkFile);
     state.pyodide.globals.set('_user_code', String(code || ''));
     state.pyodide.globals.set('_user_stdin', String(stdinStr || ''));
     state.pyodide.globals.set('_check_file', String(checkFile || ''));
@@ -326,11 +330,19 @@ async function runPythonBatchTests(code, tests, checkFile = '') {
     state.pyodide.globals.set('_batch_init_out', 'Today is Monday.\n');
     const batchPy = `
 import io, os as _os, sys as _sys, time as _time, json as _json, contextlib
-_compiled = compile(_batch_code, "<student.py>", "exec")
 _stdins = _json.loads(_batch_stdins_json)
 _outs = []
 _errs = []
-for _sin in _stdins:
+_compiled = None
+_compile_err = ""
+try:
+    _compiled = compile(_batch_code, "<student.py>", "exec")
+except Exception as _ce:
+    _compile_err = f"{type(_ce).__name__}: {_ce}"
+if _compile_err:
+    _outs = ["" for _ in _stdins]
+    _errs = [_compile_err for _ in _stdins]
+for _sin in ([] if _compile_err else _stdins):
     with open("data.txt", "w", encoding="utf-8") as _df:
         _df.write(_batch_init_data)
     with open("out.txt", "w", encoding="utf-8") as _of:

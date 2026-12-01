@@ -92,7 +92,12 @@ async function callCloudGrader(payload) {
       name: state.student ? (state.student.name || '') : '',
       tabSwitches: state.tabSwitches || 0,
       awaySeconds: state.awaySeconds || 0,
-      silentAudit: captureSilentAuditSnapshot(payload.code || payload.userAns || payload.selected || '')
+      silentAudit: captureSilentAuditSnapshot(
+        payload.code || payload.userAns || payload.selected ||
+        (payload.selectedMcqA !== undefined && payload.selectedMcqA !== null
+          ? `A:${payload.selectedMcqA}${payload.selectedMcqB !== undefined && payload.selectedMcqB !== null ? ',B:' + payload.selectedMcqB : ''}`
+          : (payload.selectedMcq !== undefined && payload.selectedMcq !== null ? String(payload.selectedMcq) : ''))
+      )
     } : {})
   };
 
@@ -278,11 +283,11 @@ async function loadCloudProgressByEmail(email) {
     const res = await callCloudGrader({ action: 'load_progress', idToken, targetEmail: email });
     if (res && (res.status === 'success' || res.status === 'ok' || res.ok) && res.progress) {
       const p = res.progress;
-      state.xp = Math.max(Number(state.xp || 0), Number(p.xp || 0));
-      state.penalty = Math.max(Number(state.penalty || 0), Number(p.penalty || 0));
-      state.completed = { ...state.completed, ...(p.completed || {}) };
-      tbState.done = { ...tbState.done, ...(p.tbDone || {}) };
-      practiceState.done = { ...practiceState.done, ...(p.practiceDone || {}) };
+      state.xp = Number(p.xp || 0);
+      state.penalty = Number(p.penalty || 0);
+      state.completed = { ...(p.completed || {}) };
+      tbState.done = { ...(p.tbDone || {}) };
+      practiceState.done = { ...(p.practiceDone || {}) };
       const codes = p.latestPassedCode || p.latestCode || {};
       state.passedCode = { ...state.passedCode, ...codes };
       if (state.student) {
@@ -309,9 +314,9 @@ function applyAuthoritativeGradeResult(res) {
   if (!res || res.status !== 'ok') return;
   if (typeof res.xp === 'number') state.xp = res.xp;
   if (typeof res.penalty === 'number') state.penalty = res.penalty;
-  if (res.completed && typeof res.completed === 'object') state.completed = { ...state.completed, ...res.completed };
-  if (res.tbDone && typeof res.tbDone === 'object') tbState.done = { ...tbState.done, ...res.tbDone };
-  if (res.practiceDone && typeof res.practiceDone === 'object') practiceState.done = { ...practiceState.done, ...res.practiceDone };
+  if (res.completed && typeof res.completed === 'object') state.completed = { ...res.completed };
+  if (res.tbDone && typeof res.tbDone === 'object') tbState.done = { ...res.tbDone };
+  if (res.practiceDone && typeof res.practiceDone === 'object') practiceState.done = { ...res.practiceDone };
   if (typeof syncHomeProgress === 'function') syncHomeProgress();
 }
 
