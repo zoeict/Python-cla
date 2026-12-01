@@ -779,6 +779,7 @@ async function switchTab(tabName) {
   if (!_v7LoadedModules[mod]) {
     showPracticeLoadingState();
     await ensureModuleQuestionsLoaded(mod, false, false);
+    if (state.tab !== tabName) return;
   }
 
   // Always jump to first uncompleted question if user hasn't manually picked one yet
@@ -1478,6 +1479,14 @@ async function runCode(isSubmit) {
     });
     state.lastPasteBlocked = false;
     applyAuthoritativeGradeResult(cloudRes);
+    if (cloudRes && cloudRes.status === 'ok' && cloudRes.passed) {
+      tbState.done[q.id] = true;
+      state.passedCode[q.id] = code;
+    }
+    if (getActiveQuestion()?.id !== q.id) {
+      refreshPracticeBadgesOnly();
+      return;
+    }
     if (!cloudRes || cloudRes.status !== 'ok') {
       setBadge('連線異常', 'err');
       outEl.textContent = (cloudRes && cloudRes.message) || '雲端批改失敗，請稍後再試。';
@@ -1526,6 +1535,15 @@ async function runCode(isSubmit) {
     });
     state.lastPasteBlocked = false;
     applyAuthoritativeGradeResult(cloudRes);
+    if (cloudRes && cloudRes.status === 'ok' && cloudRes.passed) {
+      state.completed[q.id] = true;
+      state.passedCode[q.id] = code;
+    }
+    if (getActiveQuestion()?.id !== q.id) {
+      refreshPracticeBadgesOnly();
+      if (cloudRes && cloudRes.status === 'ok' && cloudRes.passed) handleGradedLessonClearCheck(q, beforeCleared);
+      return;
+    }
     if (!cloudRes || cloudRes.status !== 'ok') {
       setBadge('連線異常', 'err');
       outEl.textContent = (cloudRes && cloudRes.message) || '雲端批改失敗';
@@ -1674,9 +1692,16 @@ async function submitDqUnified() {
     }
 
     applyAuthoritativeGradeResult(res);
-
     if (res && res.status === 'ok' && res.passed) {
       state.completed[q.id] = true;
+    }
+    if (getActiveQuestion()?.id !== q.id) {
+      refreshPracticeBadgesOnly();
+      if (res && res.status === 'ok' && res.passed) handleGradedLessonClearCheck(q, beforeCleared);
+      return;
+    }
+
+    if (res && res.status === 'ok' && res.passed) {
       document.getElementById('dqPassedBadge').classList.remove('hidden');
       document.getElementById('dqNextBtn')?.classList.remove('hidden');
       const notes = [res.debugAns, res.compareAns].filter(Boolean).join('\n');
@@ -1764,6 +1789,13 @@ async function submitDryRunFindOut() {
     applyAuthoritativeGradeResult(res);
     if (res && res.status === 'ok' && res.passed) {
       state.completed[q.id] = true;
+    }
+    if (getActiveQuestion()?.id !== q.id) {
+      refreshPracticeBadgesOnly();
+      if (res && res.status === 'ok' && res.passed) handleGradedLessonClearCheck(q, beforeCleared);
+      return;
+    }
+    if (res && res.status === 'ok' && res.passed) {
       document.getElementById('drPassedBadge').classList.remove('hidden');
       document.getElementById('drNextBtn')?.classList.remove('hidden');
       fb.style.background = 'var(--accent-mint-soft)';
@@ -1898,6 +1930,13 @@ async function submitExtraAnswer() {
       }
     });
     applyAuthoritativeGradeResult(res);
+    if (res && res.status === 'ok' && res.passed) {
+      practiceState.done[q.id] = true;
+    }
+    if (getActiveQuestion()?.id !== q.id) {
+      refreshPracticeBadgesOnly();
+      return;
+    }
     if (!res || res.status !== 'ok') {
       fb.style.background = 'var(--accent-err-soft)';
       fb.style.color = 'var(--accent-err)';
@@ -1907,7 +1946,6 @@ async function submitExtraAnswer() {
       return;
     }
     if (res.passed) {
-      practiceState.done[q.id] = true;
       fb.style.background = 'var(--accent-mint-soft)';
       fb.style.color = 'var(--accent-mint-ink)';
       fb.innerHTML = `<div>✓ 答對！已同步過關紀錄。</div>` + (res.explain ? `<div class="mt-2 pt-2 hairline-t font-normal" style="color: var(--ink-primary);">${renderPracticeMd(res.explain)}</div>` : '');
@@ -1917,7 +1955,8 @@ async function submitExtraAnswer() {
     } else {
       fb.style.background = 'var(--accent-err-soft)';
       fb.style.color = 'var(--accent-err)';
-      fb.innerHTML = `<div>✗ 答案未正確，請再試一次。</div>` + (res.explain ? `<div class="mt-2 pt-2 hairline-t font-normal" style="color: var(--ink-primary);">${renderPracticeMd(res.explain)}</div>` : '');
+      const errTitle = escapeHtml((res && res.message) || '✗ 答案未正確，請再試一次。');
+      fb.innerHTML = `<div>${errTitle}</div>` + (res.explain ? `<div class="mt-2 pt-2 hairline-t font-normal" style="color: var(--ink-primary);">${renderPracticeMd(res.explain)}</div>` : '');
       playError();
       if (window.MascotOEI) window.MascotOEI.react('wrong');
     }
@@ -2161,6 +2200,7 @@ function bindSecurityAndErgonomics() {
     el.dataset.secBound = '1';
 
     el.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (id === 'codeEditor') {
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
           e.preventDefault();

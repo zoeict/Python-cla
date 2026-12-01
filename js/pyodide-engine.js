@@ -99,7 +99,10 @@ async function initPyodideEngine() {
         await new Promise((r) => setTimeout(r, 200));
         tries++;
       }
-      if (typeof loadPyodide !== 'function') return null;
+      if (typeof loadPyodide !== 'function') {
+        _pyodideInitPromise = null;
+        return null;
+      }
       state.pyodide = await loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/' });
       state.pyodide.runPython(PY_AST_CHECKER);
       resetVirtualFiles();
@@ -107,6 +110,7 @@ async function initPyodideEngine() {
       return state.pyodide;
     } catch (err) {
       console.warn('Pyodide init error:', err);
+      _pyodideInitPromise = null;
       return null;
     }
   })();
