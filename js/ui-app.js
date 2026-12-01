@@ -400,8 +400,17 @@ function syncHomeProgress() {
   setEl('hero-row-textbook-num', `${t}/${tTot}`);
   setEl('hero-row-extra-num', `${e}/${eTot}`);
 
-  if (typeof updateProgrammingRadar === 'function' && !state.selectedTargetEmail) {
-    updateProgrammingRadar();
+  if (!state.selectedTargetEmail) {
+    const fastProgScore = Math.round(
+      (gTot > 0 ? Math.min(1, g / gTot) * 70 : 0) +
+      (tTot > 0 ? Math.min(1, t / tTot) * 20 : 0) +
+      (eTot > 0 ? Math.min(1, e / eTot) * 10 : 0)
+    );
+    const scEl = document.getElementById('progMasteryScore');
+    if (scEl) scEl.textContent = String(fastProgScore);
+    if (typeof updateProgrammingRadar === 'function') {
+      updateProgrammingRadar();
+    }
   }
 }
 
@@ -544,9 +553,6 @@ function updateProgrammingRadar(customCompleted, customTbDone, customPracticeDon
   });
 
   _lastProgScores = scores;
-  const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
-  const scEl = document.getElementById('progMasteryScore');
-  if (scEl) scEl.textContent = String(avg);
 
   const cx = 190, cy = 168, maxR = 92;
   const pts = [];
@@ -623,6 +629,20 @@ function renderHomeProfile(p) {
   if (a2El) a2El.textContent = hasVal(gr.a2Score) ? String(Math.round(Number(gr.a2Score))) : '--';
   if (hwEl) hwEl.textContent = hasVal(gr.hwScore) ? String(Math.round(Number(gr.hwScore))) : '--';
   if (testEl) testEl.textContent = hasVal(gr.testScore) ? String(Math.round(Number(gr.testScore))) : '--';
+
+  const progEl = document.getElementById('progMasteryScore');
+  if (progEl) {
+    if (p && hasVal(p.progScore)) {
+      progEl.textContent = String(Math.max(0, Math.min(100, Math.round(Number(p.progScore)))));
+    } else if (p && (hasVal(p.questDone) || hasVal(p.tbDone) || hasVal(p.prDone))) {
+      const qR = (Number(p.questTotal) > 0) ? Math.min(1, Number(p.questDone || 0) / Number(p.questTotal)) : 0;
+      const tR = (Number(p.tbTotal) > 0) ? Math.min(1, Number(p.tbDone || 0) / Number(p.tbTotal)) : 0;
+      const pR = (Number(p.prTotal) > 0) ? Math.min(1, Number(p.prDone || 0) / Number(p.prTotal)) : 0;
+      progEl.textContent = String(Math.round(qR * 70 + tR * 20 + pR * 10));
+    } else {
+      progEl.textContent = '0';
+    }
+  }
 
   renderIct7Radar(p);
 
