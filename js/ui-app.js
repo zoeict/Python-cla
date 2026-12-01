@@ -401,10 +401,15 @@ function syncHomeProgress() {
   setEl('hero-row-extra-num', `${e}/${eTot}`);
 
   if (!state.selectedTargetEmail) {
+    const levelsArr = (typeof LEVELS !== 'undefined' && Array.isArray(LEVELS)) ? LEVELS : [];
+    const t1QuestCount = levelsArr.filter((x) => Number(x.ch) > 0 && Number(x.ch) <= 11).length || 66;
+    const qDen = state.term2OpenByTeacher ? gTot : Math.min(gTot, t1QuestCount);
+    const tbDen = Math.min(40, tTot);
+    const prDen = Math.min(50, eTot);
     const fastProgScore = Math.round(
-      (gTot > 0 ? Math.min(1, g / gTot) * 70 : 0) +
-      (tTot > 0 ? Math.min(1, t / tTot) * 20 : 0) +
-      (eTot > 0 ? Math.min(1, e / eTot) * 10 : 0)
+      (qDen > 0 ? Math.min(1, g / qDen) * 70 : 0) +
+      (tbDen > 0 ? Math.min(1, t / tbDen) * 20 : 0) +
+      (prDen > 0 ? Math.min(1, e / prDen) * 10 : 0)
     );
     const scEl = document.getElementById('progMasteryScore');
     if (scEl) scEl.textContent = String(fastProgScore);
@@ -635,9 +640,13 @@ function renderHomeProfile(p) {
     if (p && hasVal(p.progScore)) {
       progEl.textContent = String(Math.max(0, Math.min(100, Math.round(Number(p.progScore)))));
     } else if (p && (hasVal(p.questDone) || hasVal(p.tbDone) || hasVal(p.prDone))) {
-      const qR = (Number(p.questTotal) > 0) ? Math.min(1, Number(p.questDone || 0) / Number(p.questTotal)) : 0;
-      const tR = (Number(p.tbTotal) > 0) ? Math.min(1, Number(p.tbDone || 0) / Number(p.tbTotal)) : 0;
-      const pR = (Number(p.prTotal) > 0) ? Math.min(1, Number(p.prDone || 0) / Number(p.prTotal)) : 0;
+      const qTotP = Number(p.questTotal) || 138;
+      const qDen = state.term2OpenByTeacher ? qTotP : Math.min(qTotP, 66);
+      const tbDen = Math.min(40, Number(p.tbTotal) || 95);
+      const prDen = Math.min(50, Number(p.prTotal) || 348);
+      const qR = qDen > 0 ? Math.min(1, Number(p.questDone || 0) / qDen) : 0;
+      const tR = tbDen > 0 ? Math.min(1, Number(p.tbDone || 0) / tbDen) : 0;
+      const pR = prDen > 0 ? Math.min(1, Number(p.prDone || 0) / prDen) : 0;
       progEl.textContent = String(Math.round(qR * 70 + tR * 20 + pR * 10));
     } else {
       progEl.textContent = '0';
@@ -668,7 +677,33 @@ function populateTeacherStudentSelect(list) {
   const sel = document.getElementById('homeTeacherStudentSelect');
   if (!sel || !Array.isArray(list)) return;
   const prev = sel.value;
-  sel.innerHTML = '<option value="">檢視本人</option>' + list.map((s) =>
+  const parseClsNo = (s) => {
+    let cls = String((s && s.cls) || '').trim().toUpperCase();
+    let no = parseInt(String((s && s.no) || '').replace(/\D+/g, ''), 10);
+    if (!cls || isNaN(no)) {
+      const m = String((s && s.label) || '').trim().match(/^([0-9A-Za-z]+)\s+(\d+)號/);
+      if (m) {
+        if (!cls) cls = m[1].toUpperCase();
+        if (isNaN(no)) no = parseInt(m[2], 10);
+      }
+    }
+    return { cls, no };
+  };
+  const sorted = [...list].sort((a, b) => {
+    const pA = parseClsNo(a);
+    const pB = parseClsNo(b);
+    if (pA.cls !== pB.cls) {
+      if (!pA.cls) return 1;
+      if (!pB.cls) return -1;
+      return pA.cls.localeCompare(pB.cls, undefined, { numeric: true });
+    }
+    const hasA = !isNaN(pA.no);
+    const hasB = !isNaN(pB.no);
+    if (hasA && hasB && pA.no !== pB.no) return pA.no - pB.no;
+    if (hasA !== hasB) return hasA ? -1 : 1;
+    return String(a.label || '').localeCompare(String(b.label || ''), undefined, { numeric: true });
+  });
+  sel.innerHTML = '<option value="">檢視本人</option>' + sorted.map((s) =>
     `<option value="${escapeHtml(s.email)}">${escapeHtml(s.label)}</option>`
   ).join('');
   if (prev) sel.value = prev;
