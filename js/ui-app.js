@@ -670,16 +670,16 @@ async function onTeacherSelectStudent(email) {
     updateProgrammingRadar(state.completed, tbState.done, practiceState.done);
     return;
   }
-  if (_teacherStudentProgCache[state.selectedTargetEmail]) {
-    const c = _teacherStudentProgCache[state.selectedTargetEmail];
+  if (_teacherStudentProgCache[key]) {
+    const c = _teacherStudentProgCache[key];
     updateProgrammingRadar(c.completed, c.tbDone, c.practiceDone);
     return;
   }
   const idToken = getIdToken();
   if (!idToken) return;
-  const res = await callCloudGrader({ action: 'load_progress', idToken, targetEmail: state.selectedTargetEmail });
+  const res = await callCloudGrader({ action: 'load_progress', idToken, targetEmail: key });
   if (res && (res.status === 'success' || res.status === 'ok' || res.ok) && res.progress) {
-    _teacherStudentProgCache[state.selectedTargetEmail] = {
+    _teacherStudentProgCache[key] = {
       completed: res.progress.completed || {},
       tbDone: res.progress.tbDone || {},
       practiceDone: res.progress.practiceDone || {}
@@ -1175,7 +1175,7 @@ async function renderCodingWorkbench(q) {
     const draft = loadDraft(state.tab, q.id);
     const passedCode = (passed && state.passedCode[q.id]) ? state.passedCode[q.id] : null;
     editor.value = draft !== null ? draft : (passedCode !== null ? passedCode : (q.starter || ''));
-    markAuditSystemFill(editor.value);
+    markAuditSystemFill(editor.value, true);
   }
   updateLineNumbers();
 
@@ -1251,7 +1251,7 @@ function resetCode() {
   clearDraft(state.tab, q.id);
   const editor = document.getElementById('codeEditor');
   editor.value = q.starter || '';
-  markAuditSystemFill(editor.value);
+  markAuditSystemFill(editor.value, true);
   updateLineNumbers();
   showToast('已重設程式碼');
 }
@@ -1753,6 +1753,7 @@ async function renderDryRunFindOut(q) {
     markAuditSystemFill(inp.value);
   } else {
     inp.value = loadDraft('dr', q.id) || '';
+    markAuditSystemFill(inp.value, true);
   }
 }
 
@@ -2253,10 +2254,20 @@ function bindSecurityAndErgonomics() {
       });
     });
 
-    el.addEventListener('input', () => {
+    el.addEventListener('compositionend', (e) => {
+      const txt = String((e && e.data) || '');
+      if (txt.length > 0) _silentAudit.keystrokes += txt.length;
+    });
+
+    el.addEventListener('input', (e) => {
       const curLen = (el.value || '').length;
-      if (Date.now() > _silentAudit._ignoreInputUntil && (curLen - _silentAudit.lastLen) >= 25) {
-        _silentAudit.programmaticInject = true;
+      const delta = curLen - _silentAudit.lastLen;
+      if (Date.now() > _silentAudit._ignoreInputUntil) {
+        if (delta >= 25) {
+          _silentAudit.programmaticInject = true;
+        } else if (delta > 0 && e && e.inputType === 'insertText' && _silentAudit.keystrokes < curLen - _silentAudit.baselineLen) {
+          _silentAudit.keystrokes += delta;
+        }
       }
       _silentAudit.lastLen = curLen;
       if (id === 'drAnsInput' && !(isTeacherUser() && state.teacherShowAnswer)) {

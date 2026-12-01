@@ -25,9 +25,10 @@ function resetSilentAudit(itemId, baselineText) {
   _silentAudit._ignoreInputUntil = Date.now() + 250;
 }
 
-function markAuditSystemFill(newText) {
+function markAuditSystemFill(newText, updateBaseline = false) {
   const len = String(newText || '').length;
   _silentAudit.lastLen = len;
+  if (updateBaseline) _silentAudit.baselineLen = len;
   _silentAudit._ignoreInputUntil = Date.now() + 250;
 }
 
@@ -106,7 +107,7 @@ async function callCloudGrader(payload) {
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 25000) : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 35000) : null;
     try {
       const resp = await fetch(url, {
         method: 'POST',
