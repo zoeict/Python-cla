@@ -194,7 +194,7 @@ const _v7LoadingPromises = {};
 function _getSessionQCacheKey(mod) {
   const em = (state.student && state.student.email) ? String(state.student.email).toLowerCase() : 'anon';
   const t2 = state.term2OpenByTeacher ? '1' : '0';
-  return `pl_qcache_v71_${mod}_${em}_${t2}`;
+  return `pl_qcache_v72_${mod}_${em}_${t2}`;
 }
 
 function _hydrateLoadedModule(mod, items) {
@@ -211,7 +211,12 @@ function _hydrateLoadedModule(mod, items) {
       state.activeId.textbook = pickFirstTodoId('textbook');
     }
   } else if (mod === 'practice') {
-    PRACTICE_BANK = items;
+    PRACTICE_BANK = Array.isArray(items)
+      ? items.filter((x) => {
+          const m = String((x && x.mode) || '').trim().toLowerCase();
+          return m === 'mcq' || m === 'output';
+        })
+      : [];
     _v7LoadedModules.practice = true;
     const vis = getVisiblePracticeBank();
     if (!state.userPicked.extra || !vis.some((x) => x.id === state.activeId.extra)) {
