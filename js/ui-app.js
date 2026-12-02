@@ -544,18 +544,21 @@ function updateProgrammingRadar(customCompleted, customTbDone, customPracticeDon
   });
 
   _lastProgScores = scores;
-  const qDoneCnt = Object.keys(compMap).filter((k) => compMap[k]).length;
-  const tbDoneCnt = Object.keys(tbMap).filter((k) => tbMap[k]).length;
-  const prDoneCnt = Object.keys(prMap).filter((k) => prMap[k]).length;
-  const qTotCnt = (typeof LEVELS !== 'undefined' && LEVELS.length) ? LEVELS.length : 138;
-  const tbTotCnt = (typeof TEXTBOOK_EXAMPLES !== 'undefined' && TEXTBOOK_EXAMPLES.length) ? TEXTBOOK_EXAMPLES.length : 95;
-  const prTotCnt = prBank.length || 521;
-  const qPct = Math.min(100, (qDoneCnt / qTotCnt) * 100);
-  const tbPct = Math.min(100, (tbDoneCnt / tbTotCnt) * 100);
-  const prPct = Math.min(100, (prDoneCnt / prTotCnt) * 100);
-  const progIdx = Math.round(qPct * 0.70 + tbPct * 0.15 + prPct * 0.15);
-  const scEl = document.getElementById('progMasteryScore');
-  if (scEl) scEl.textContent = String(progIdx);
+  const hasSheetProgScore = _lastProfileObj && _lastProfileObj.progScore !== null && _lastProfileObj.progScore !== undefined && !isNaN(Number(_lastProfileObj.progScore));
+  if (!hasSheetProgScore) {
+    const qDoneCnt = Object.keys(compMap).filter((k) => compMap[k]).length;
+    const tbDoneCnt = Object.keys(tbMap).filter((k) => tbMap[k]).length;
+    const prDoneCnt = Object.keys(prMap).filter((k) => prMap[k]).length;
+    const qTotCnt = (typeof LEVELS !== 'undefined' && LEVELS.length) ? LEVELS.length : 138;
+    const tbTotCnt = (typeof TEXTBOOK_EXAMPLES !== 'undefined' && TEXTBOOK_EXAMPLES.length) ? TEXTBOOK_EXAMPLES.length : 95;
+    const prTotCnt = prBank.length || 521;
+    const qPct = Math.min(100, (qDoneCnt / qTotCnt) * 100);
+    const tbPct = Math.min(100, (tbDoneCnt / tbTotCnt) * 100);
+    const prPct = Math.min(100, (prDoneCnt / prTotCnt) * 100);
+    const progIdx = Math.round(qPct * 0.70 + tbPct * 0.15 + prPct * 0.15);
+    const scEl = document.getElementById('progMasteryScore');
+    if (scEl) scEl.textContent = String(progIdx);
+  }
 
   const cx = 190, cy = 168, maxR = 92;
   const pts = [];
@@ -632,6 +635,10 @@ function renderHomeProfile(p) {
   if (a2El) a2El.textContent = hasVal(gr.a2Score) ? String(Math.round(Number(gr.a2Score))) : '--';
   if (hwEl) hwEl.textContent = hasVal(gr.hwScore) ? String(Math.round(Number(gr.hwScore))) : '--';
   if (testEl) testEl.textContent = hasVal(gr.testScore) ? String(Math.round(Number(gr.testScore))) : '--';
+  const progEl = document.getElementById('progMasteryScore');
+  if (progEl && p && hasVal(p.progScore)) {
+    progEl.textContent = String(Math.round(Number(p.progScore)));
+  }
 
   renderIct7Radar(p);
 }
