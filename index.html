@@ -17,7 +17,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js" defer></script>
-  <link rel="stylesheet" href="./css/styles.css?v=8.14.6" />
+  <link rel="stylesheet" href="./css/styles.css?v=8.14.7" />
 </head>
 <body>
 
@@ -34,6 +34,7 @@
         <button type="button" data-nav="graded" onclick="switchTab('graded')" class="nav-tab t-ctrl px-3 lg:px-4 py-1.5 rounded-full border-0 cursor-pointer transition-all whitespace-nowrap shrink-0">計分練習</button>
         <button type="button" data-nav="textbook" onclick="switchTab('textbook')" class="nav-tab t-ctrl px-3 lg:px-4 py-1.5 rounded-full border-0 cursor-pointer transition-all whitespace-nowrap shrink-0">課本例題</button>
         <button type="button" data-nav="extra" onclick="switchTab('extra')" class="nav-tab t-ctrl px-3 lg:px-4 py-1.5 rounded-full border-0 cursor-pointer transition-all whitespace-nowrap shrink-0">額外操練</button>
+        <button type="button" data-nav="sandbox" onclick="switchTab('sandbox')" class="nav-tab t-ctrl px-3 lg:px-4 py-1.5 rounded-full border-0 cursor-pointer transition-all whitespace-nowrap shrink-0">自由編程</button>
       </nav>
 
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -119,6 +120,9 @@
                 </button>
                 <button type="button" onclick="switchTab('extra')" class="btn-glass px-3.5 py-2">
                   <span>額外操練</span>
+                </button>
+                <button type="button" onclick="switchTab('sandbox')" class="btn-glass px-3.5 py-2">
+                  <span>自由編程</span>
                 </button>
               </div>
             </div>
@@ -672,15 +676,129 @@
         </div>
       </div>
     </section>
+
+    <!-- =========================================================
+         VIEW 3: FREE CODING SANDBOX (NO GRADING / NO PENALTY)
+         ========================================================= -->
+    <section id="view-sandbox" class="hidden space-y-4">
+      <div class="surface-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+        <div class="space-y-1 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="t-title m-0">自由編程</h1>
+            <span class="t-mono px-2.5 py-0.5 rounded-full font-semibold" style="background: var(--accent-mint-soft); color: var(--accent-mint-ink);">不計分・不扣分</span>
+          </div>
+          <p class="t-ctrl m-0" style="color: var(--ink-secondary);">空白 Python 3 編程空間，方便練習工作紙、課堂延伸或自訂題目；可自由輸入與測試，不影響 XP 或扣分紀錄。</p>
+        </div>
+        <span id="sandboxSaveStatus" class="t-mono px-2.5 py-1 rounded-full shrink-0" style="background: var(--bg-well); color: var(--ink-muted); border: 1px solid var(--hairline);">已自動暫存於本機</span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div class="lg:col-span-8 space-y-3">
+          <div class="editor-shell">
+            <div class="editor-header px-3.5 py-2 flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2">
+                <span class="code-mono font-bold text-[13px]" style="color: #E6FF00;">&gt;_</span>
+                <span class="code-mono font-semibold text-[13px] text-white">sandbox.py</span>
+                <span class="t-mono px-2 py-0.5 rounded-full text-[11px]" style="background: rgba(255,255,255,0.08); color: #A1A1AA;">Python 3</span>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button type="button" onclick="copySandboxCode()" class="key-chip">複製</button>
+                <button type="button" onclick="downloadSandboxCode()" class="key-chip">下載 .py</button>
+                <button type="button" onclick="clearSandboxCode()" class="key-chip">清空</button>
+              </div>
+            </div>
+
+            <div class="editor-helper-row px-3.5 py-1.5 flex items-center gap-1.5 flex-wrap" style="background: rgba(255,255,255,0.03); border-bottom: 1px solid var(--editor-border);">
+              <button type="button" onclick="insertSandboxCode('    ')" class="key-chip">Tab</button>
+              <button type="button" onclick="insertSandboxCode(':')" class="key-chip">:</button>
+              <button type="button" onclick="insertSandboxCode('()')" class="key-chip">( )</button>
+              <button type="button" onclick="insertSandboxCode('&quot;&quot;')" class="key-chip">""</button>
+              <button type="button" onclick="insertSandboxCode(' = ')" class="key-chip">=</button>
+              <button type="button" onclick="insertSandboxCode('print()')" class="key-chip">print()</button>
+              <button type="button" onclick="insertSandboxCode('input()')" class="key-chip">input()</button>
+              <button type="button" onclick="insertSandboxCode('for i in range():\n    ')" class="key-chip">for</button>
+              <button type="button" onclick="insertSandboxCode('if :\n    ')" class="key-chip">if</button>
+            </div>
+
+            <div class="flex">
+              <div id="sandboxLineNumbers" class="editor-gutter">1</div>
+              <textarea id="sandboxEditor" rows="15" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" class="editor-textarea min-h-[320px]" placeholder="# 在此自由編寫 Python 3 程式碼（支援 Ctrl / Cmd + Enter 快速執行）" oninput="onSandboxEditorInput()"></textarea>
+            </div>
+          </div>
+
+          <div class="surface-card code-action-bar p-3 sm:px-4">
+            <div class="code-action-group">
+              <button type="button" onclick="openDrawer('notes')" class="btn-glass py-1.5 px-3">筆記</button>
+              <button type="button" id="sandboxDryRunToggleBtn" onclick="toggleSandboxDryRun()" class="btn-glass py-1.5 px-3">Dry-Run</button>
+            </div>
+            <div class="code-action-group ml-auto">
+              <button type="button" id="sandboxRunBtn" onclick="runSandboxCode()" class="btn-cta px-5 py-2"><span>執行</span><span class="cta-arrow">▶</span></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 space-y-3">
+          <div class="surface-card p-3.5 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="t-ctrl font-semibold" style="color: var(--ink-secondary);">程式輸入（input）</span>
+              <span class="t-mono" style="color: var(--ink-muted);">每行一項</span>
+            </div>
+            <textarea id="sandboxStdin" rows="4" spellcheck="false" class="w-full surface-well p-2.5 code-mono text-[13px] leading-relaxed min-h-[104px] outline-none resize-y" style="color: var(--ink-primary);" placeholder="如程式使用 input()，請在此預先輸入測試值（每行一項）" oninput="onSandboxStdinInput()"></textarea>
+          </div>
+
+          <div class="surface-card p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="t-ctrl font-semibold" style="color: var(--ink-secondary);">執行輸出</span>
+                <span id="sandboxStatusBadge" class="hidden t-mono px-2.5 py-0.5 rounded-full font-semibold"></span>
+              </div>
+              <button type="button" onclick="clearSandboxOutput()" class="btn-glass px-2.5 py-1 t-mono text-[12px]">清除</button>
+            </div>
+            <pre id="sandboxOutput" class="surface-well p-3 t-mono min-h-[120px] whitespace-pre-wrap m-0 overflow-x-auto" style="color: var(--ink-primary);">點擊「執行」（或按 Ctrl + Enter）檢視結果。</pre>
+          </div>
+
+          <!-- Sandbox Interactive Dry-Run Card -->
+          <div id="sandboxDryRunCard" class="hidden surface-card p-3.5 space-y-2.5" style="border-color: var(--accent-cyan);">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full" style="background: var(--accent-cyan);"></span>
+                <span class="t-ctrl font-semibold">Dry-Run 變數追蹤</span>
+                <span id="sandboxDryRunStepCounter" class="t-mono px-2 py-0.5 rounded-full font-semibold" style="background: var(--accent-cyan-soft); color: var(--accent-cyan-ink);">0 / 0</span>
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="stepSandboxDryRun(-1)" class="btn-glass px-2.5 py-1 t-mono">上一步</button>
+                <button type="button" onclick="stepSandboxDryRun(1)" class="btn-glass px-2.5 py-1 t-mono">下一步</button>
+                <button type="button" id="sandboxDryRunAutoBtn" onclick="toggleSandboxDryRunAuto()" class="btn-glass px-2.5 py-1 t-mono">▶ 自動</button>
+                <button type="button" onclick="refreshSandboxDryRun()" class="btn-glass px-2.5 py-1 t-mono">重跑</button>
+              </div>
+            </div>
+            <div id="sandboxDryRunLinePreview" class="surface-well px-3 py-2 t-mono font-semibold truncate" style="color: var(--accent-cyan-ink);"></div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse t-mono">
+                <thead>
+                  <tr class="hairline-b" style="color: var(--ink-muted);">
+                    <th class="py-1 font-medium">變數</th>
+                    <th class="py-1 font-medium">數值</th>
+                  </tr>
+                </thead>
+                <tbody id="sandboxDryRunRows"></tbody>
+              </table>
+            </div>
+            <div id="sandboxDryRunOutNote" class="t-mono pt-1" style="color: var(--ink-muted);"></div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- MOBILE FIXED BOTTOM APP BAR -->
   <nav aria-label="手機導覽" class="md:hidden fixed bottom-0 inset-x-0 z-40 hairline-t px-3 pt-2 pb-[max(0.6rem,env(safe-area-inset-bottom))]" style="background: var(--bg-glass); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);">
-    <div class="grid grid-cols-4 gap-1.5 max-w-md mx-auto">
-      <button type="button" data-mnav="home" onclick="switchTab('home')" class="nav-tab py-2 rounded-full border-0 cursor-pointer t-ctrl transition-all">首頁</button>
-      <button type="button" data-mnav="graded" onclick="switchTab('graded')" class="nav-tab py-2 rounded-full border-0 cursor-pointer t-ctrl transition-all">計分練習</button>
-      <button type="button" data-mnav="textbook" onclick="switchTab('textbook')" class="nav-tab py-2 rounded-full border-0 cursor-pointer t-ctrl transition-all">課本例題</button>
-      <button type="button" data-mnav="extra" onclick="switchTab('extra')" class="nav-tab py-2 rounded-full border-0 cursor-pointer t-ctrl transition-all">額外操練</button>
+    <div class="grid grid-cols-5 gap-1 max-w-lg mx-auto">
+      <button type="button" data-mnav="home" onclick="switchTab('home')" class="nav-tab py-2 px-1 rounded-full border-0 cursor-pointer t-ctrl text-[12px] transition-all">首頁</button>
+      <button type="button" data-mnav="graded" onclick="switchTab('graded')" class="nav-tab py-2 px-1 rounded-full border-0 cursor-pointer t-ctrl text-[12px] transition-all">計分練習</button>
+      <button type="button" data-mnav="textbook" onclick="switchTab('textbook')" class="nav-tab py-2 px-1 rounded-full border-0 cursor-pointer t-ctrl text-[12px] transition-all">課本例題</button>
+      <button type="button" data-mnav="extra" onclick="switchTab('extra')" class="nav-tab py-2 px-1 rounded-full border-0 cursor-pointer t-ctrl text-[12px] transition-all">額外操練</button>
+      <button type="button" data-mnav="sandbox" onclick="switchTab('sandbox')" class="nav-tab py-2 px-1 rounded-full border-0 cursor-pointer t-ctrl text-[12px] transition-all">自由編程</button>
     </div>
   </nav>
 
@@ -767,13 +885,13 @@
   </div>
 
   <!-- MODULAR SCRIPTS -->
-  <script src="./js/data-curriculum.js?v=8.14.6" defer></script>
-  <script src="./js/data-practice.js?v=8.14.6" defer></script>
-  <script src="./js/config.js?v=8.14.6" defer></script>
-  <script src="./js/api.js?v=8.14.6" defer></script>
-  <script src="./js/pyodide-engine.js?v=8.14.6" defer></script>
-  <script src="./js/fx-crystal-badge.js?v=8.14.6" defer></script>
-  <script src="./js/mascot-oei.js?v=8.14.6" defer></script>
-  <script src="./js/ui-app.js?v=8.14.6" defer></script>
+  <script src="./js/data-curriculum.js?v=8.14.7" defer></script>
+  <script src="./js/data-practice.js?v=8.14.7" defer></script>
+  <script src="./js/config.js?v=8.14.7" defer></script>
+  <script src="./js/api.js?v=8.14.7" defer></script>
+  <script src="./js/pyodide-engine.js?v=8.14.7" defer></script>
+  <script src="./js/fx-crystal-badge.js?v=8.14.7" defer></script>
+  <script src="./js/mascot-oei.js?v=8.14.7" defer></script>
+  <script src="./js/ui-app.js?v=8.14.7" defer></script>
 </body>
 </html>

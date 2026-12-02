@@ -320,7 +320,7 @@ async function toggleTeacherOption(key) {
     state.teacherShowAnswer = !state.teacherShowAnswer;
     document.getElementById('sw-showAnswer')?.classList.toggle('is-on', state.teacherShowAnswer);
     showToast(state.teacherShowAnswer ? '已開啟老師答案並自動載入' : '已關閉老師答案');
-    if (state.tab !== 'home') renderPractice();
+    if (state.tab !== 'home' && state.tab !== 'sandbox') renderPractice();
   } else if (key === 'unlockTerm2') {
     const nextOpen = !state.term2OpenByTeacher;
     const res = await callCloudGrader({ action: 'setTerm2Access', unlocked: nextOpen, idToken: getIdToken() });
@@ -769,19 +769,31 @@ async function switchTab(tabName) {
 
   const homeEl = document.getElementById('view-home');
   const pracEl = document.getElementById('view-practice');
+  const sandEl = document.getElementById('view-sandbox');
   closeDrawers();
+  if (tabName !== 'sandbox') stopSandboxDryRunAuto();
   try { window.scrollTo(0, 0); } catch (e) {}
 
   if (tabName === 'home') {
     homeEl.classList.remove('hidden');
     pracEl.classList.add('hidden');
+    if (sandEl) sandEl.classList.add('hidden');
     syncHomeProgress();
     fetchHomeLeaderboard();
     fetchHomeStudentProfile(state.selectedTargetEmail || '');
     return;
   }
 
+  if (tabName === 'sandbox') {
+    homeEl.classList.add('hidden');
+    pracEl.classList.add('hidden');
+    if (sandEl) sandEl.classList.remove('hidden');
+    initSandboxView();
+    return;
+  }
+
   homeEl.classList.add('hidden');
+  if (sandEl) sandEl.classList.add('hidden');
   pracEl.classList.remove('hidden');
   syncDesktopSidebarUI();
   renderCatalogIntoTargets();
@@ -2340,3 +2352,343 @@ window.addEventListener('DOMContentLoaded', () => {
 
   switchTab('home');
 });
+
+
+// =========================================================================
+// FREE CODING SANDBOX (NO GRADING, NO XP DEDUCTION, NO SERVER LOGGING)
+// =========================================================================
+const SANDBOX_CODE_KEY = 'pl_v8_sandbox_code';
+const SANDBOX_STDIN_KEY = 'pl_v8_sandbox_stdin';
+const sandboxState = {
+  inited: false,
+  running: false,
+  dryRunVisible: false,
+  trace: { codeLines: [], steps: [], idx: 0, timer: null, error: '' }
+};
+
+function initSandboxView() {
+  const ed = document.getElementById('sandboxEditor');
+  const gutter = document.getElementById('sandboxLineNumbers');
+  const stdinEl = document.getElementById('sandboxStdin');
+  if (!ed) return;
+
+  if (!sandboxState.inited) {
+    sandboxState.inited = true;
+    try {
+      const savedCode = localStorage.getItem(SANDBOX_CODE_KEY);
+      if (savedCode !== null) ed.value = savedCode;
+      const savedStdin = localStorage.getItem(SANDBOX_STDIN_KEY);
+      if (stdinEl && savedStdin !== null) stdinEl.value = savedStdin;
+    } catch (e) {}
+
+    if (gutter) {
+      ed.addEventListener('scroll', () => { gutter.scrollTop = ed.scrollTop; });
+    }
+
+    ed.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        runSandboxCode();
+        return;
+      }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        insertSandboxCode('    ');
+        return;
+      }
+      if (e.key === 'Enter') {
+        const s = ed.selectionStart || 0;
+        const lineStart = ed.value.lastIndexOf('\n', s - 1) + 1;
+        const curLine = ed.value.slice(lineStart, s);
+        const indent = (curLine.match(/^\s*/) || [''])[0];
+        const extra = curLine.trimEnd().endsWith(':') ? '    ' : '';
+        e.preventDefault();
+        ed.value = ed.value.slice(0, s) + '\n' + indent + extra + ed.value.slice(ed.selectionEnd || s);
+        ed.selectionStart = ed.selectionEnd = s + 1 + indent.length + extra.length;
+        onSandboxEditorInput();
+      }
+    });
+  }
+
+  updateSandboxLineNumbers();
+}
+
+function updateSandboxLineNumbers() {
+  const ed = document.getElementById('sandboxEditor');
+  const gutter = document.getElementById('sandboxLineNumbers');
+  if (!ed || !gutter) return;
+  const lines = Math.max(15, (ed.value || '').split('\n').length);
+  gutter.textContent = Array.from({ length: lines }, (_, i) => i + 1).join('\n');
+  gutter.scrollTop = ed.scrollTop;
+}
+
+function onSandboxEditorInput() {
+  const ed = document.getElementById('sandboxEditor');
+  updateSandboxLineNumbers();
+  if (!ed) return;
+  try { localStorage.setItem(SANDBOX_CODE_KEY, ed.value); } catch (e) {}
+  const badge = document.getElementById('sandboxSaveStatus');
+  if (badge) badge.textContent = '已自動暫存於本機';
+}
+
+function onSandboxStdinInput() {
+  const stdinEl = document.getElementById('sandboxStdin');
+  if (!stdinEl) return;
+  try { localStorage.setItem(SANDBOX_STDIN_KEY, stdinEl.value); } catch (e) {}
+}
+
+function insertSandboxCode(snippet) {
+  const ed = document.getElementById('sandboxEditor');
+  if (!ed) return;
+  const s = ed.selectionStart || 0;
+  const e = ed.selectionEnd || 0;
+  ed.value = ed.value.slice(0, s) + snippet + ed.value.slice(e);
+  let cursor = s + snippet.length;
+  if (snippet === '()' || snippet === '""' || snippet === 'print()' || snippet === 'input()') {
+    cursor = s + snippet.length - 1;
+  } else if (snippet === 'for i in range():\n    ') {
+    cursor = s + 'for i in range('.length;
+  } else if (snippet === 'if :\n    ') {
+    cursor = s + 'if '.length;
+  }
+  ed.focus();
+  ed.selectionStart = ed.selectionEnd = cursor;
+  onSandboxEditorInput();
+}
+
+function clearSandboxCode() {
+  const ed = document.getElementById('sandboxEditor');
+  if (!ed) return;
+  if (ed.value.trim() && !window.confirm('確定清空自由編程區的程式碼？')) return;
+  ed.value = '';
+  onSandboxEditorInput();
+  clearSandboxOutput();
+  ed.focus();
+}
+
+function clearSandboxOutput() {
+  const outEl = document.getElementById('sandboxOutput');
+  const badge = document.getElementById('sandboxStatusBadge');
+  if (outEl) {
+    outEl.textContent = '點擊「執行」（或按 Ctrl + Enter）檢視結果。';
+    outEl.style.color = 'var(--ink-primary)';
+  }
+  if (badge) badge.classList.add('hidden');
+}
+
+async function copySandboxCode() {
+  const ed = document.getElementById('sandboxEditor');
+  const txt = ed ? ed.value : '';
+  if (!txt.trim()) {
+    showToast('目前沒有可複製的程式碼', true);
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(txt);
+    showToast('已複製程式碼到剪貼簿');
+  } catch (e) {
+    ed.select();
+    try { document.execCommand('copy'); showToast('已複製程式碼到剪貼簿'); }
+    catch (e2) { showToast('複製失敗，請手動全選複製', true); }
+  }
+}
+
+function downloadSandboxCode() {
+  const ed = document.getElementById('sandboxEditor');
+  const txt = ed ? ed.value : '';
+  if (!txt.trim()) {
+    showToast('目前沒有可下載的程式碼', true);
+    return;
+  }
+  try {
+    const blob = new Blob([txt], { type: 'text/x-python;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'sandbox.py';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('已下載 sandbox.py');
+  } catch (e) {
+    showToast('下載失敗，請改用「複製」功能', true);
+  }
+}
+
+function setSandboxBadge(text, kind) {
+  const badge = document.getElementById('sandboxStatusBadge');
+  if (!badge) return;
+  badge.textContent = text;
+  badge.classList.remove('hidden');
+  if (kind === 'ok') {
+    badge.style.background = 'var(--accent-mint-soft)';
+    badge.style.color = 'var(--accent-mint-ink)';
+  } else if (kind === 'err') {
+    badge.style.background = 'rgba(239, 68, 68, 0.14)';
+    badge.style.color = '#EF4444';
+  } else {
+    badge.style.background = 'var(--accent-cyan-soft)';
+    badge.style.color = 'var(--accent-cyan-ink)';
+  }
+}
+
+async function runSandboxCode() {
+  if (sandboxState.running) return;
+  const ed = document.getElementById('sandboxEditor');
+  const stdinEl = document.getElementById('sandboxStdin');
+  const outEl = document.getElementById('sandboxOutput');
+  const runBtn = document.getElementById('sandboxRunBtn');
+  const code = ed ? ed.value : '';
+  const stdin = stdinEl ? stdinEl.value : '';
+
+  if (!code.trim()) {
+    setSandboxBadge('未輸入程式碼', 'err');
+    if (outEl) {
+      outEl.textContent = '請先在左側編輯器輸入 Python 程式碼。';
+      outEl.style.color = 'var(--ink-muted)';
+    }
+    return;
+  }
+
+  sandboxState.running = true;
+  if (runBtn) runBtn.disabled = true;
+  setSandboxBadge('執行中...', 'info');
+  if (outEl) {
+    outEl.textContent = '正在執行 Python 3 程式...';
+    outEl.style.color = 'var(--ink-muted)';
+  }
+
+  try {
+    const res = await runPythonCode(code, stdin, '');
+    if (res.ok) {
+      setSandboxBadge('執行完成', 'ok');
+      if (outEl) {
+        outEl.textContent = res.output !== '' ? res.output : '（程式已執行完成，沒有任何輸出）';
+        outEl.style.color = 'var(--ink-primary)';
+      }
+      playTone(620, 0.06, 'triangle', 0.04);
+    } else {
+      setSandboxBadge('執行錯誤', 'err');
+      if (outEl) {
+        outEl.textContent = res.error || '執行時發生未知錯誤。';
+        outEl.style.color = '#EF4444';
+      }
+      playError();
+    }
+    if (sandboxState.dryRunVisible) {
+      await refreshSandboxDryRun();
+    }
+  } finally {
+    sandboxState.running = false;
+    if (runBtn) runBtn.disabled = false;
+  }
+}
+
+function stopSandboxDryRunAuto() {
+  if (sandboxState.trace.timer) {
+    clearInterval(sandboxState.trace.timer);
+    sandboxState.trace.timer = null;
+  }
+  const btn = document.getElementById('sandboxDryRunAutoBtn');
+  if (btn) btn.textContent = '▶ 自動';
+}
+
+async function toggleSandboxDryRun() {
+  sandboxState.dryRunVisible = !sandboxState.dryRunVisible;
+  document.getElementById('sandboxDryRunCard')?.classList.toggle('hidden', !sandboxState.dryRunVisible);
+  document.getElementById('sandboxDryRunToggleBtn')?.classList.toggle('is-cyan', sandboxState.dryRunVisible);
+  if (sandboxState.dryRunVisible) {
+    await refreshSandboxDryRun();
+  } else {
+    stopSandboxDryRunAuto();
+  }
+}
+
+async function refreshSandboxDryRun() {
+  stopSandboxDryRunAuto();
+  const code = document.getElementById('sandboxEditor')?.value || '';
+  const stdin = document.getElementById('sandboxStdin')?.value || '';
+  const tbody = document.getElementById('sandboxDryRunRows');
+  const lineBox = document.getElementById('sandboxDryRunLinePreview');
+  if (tbody) tbody.innerHTML = '<tr><td colspan="2" class="py-2 text-center" style="color: var(--ink-muted);">正在追蹤變數變化...</td></tr>';
+  if (lineBox) lineBox.textContent = '載入追蹤中...';
+
+  const res = await runLiveTrace(code, stdin);
+  sandboxState.trace.codeLines = code.split('\n');
+  sandboxState.trace.steps = res.steps || [];
+  sandboxState.trace.idx = 0;
+  sandboxState.trace.error = res.error || '';
+  renderSandboxDryRunTable();
+}
+
+function stepSandboxDryRun(dir) {
+  stopSandboxDryRunAuto();
+  if (!sandboxState.trace.steps.length) return;
+  sandboxState.trace.idx = Math.max(0, Math.min(sandboxState.trace.steps.length - 1, sandboxState.trace.idx + dir));
+  renderSandboxDryRunTable();
+}
+
+function toggleSandboxDryRunAuto() {
+  const btn = document.getElementById('sandboxDryRunAutoBtn');
+  if (sandboxState.trace.timer) {
+    stopSandboxDryRunAuto();
+    return;
+  }
+  if (!sandboxState.trace.steps.length) return;
+  if (sandboxState.trace.idx >= sandboxState.trace.steps.length - 1) sandboxState.trace.idx = 0;
+  if (btn) btn.textContent = '⏸ 暫停';
+  renderSandboxDryRunTable();
+  sandboxState.trace.timer = setInterval(() => {
+    if (sandboxState.trace.idx >= sandboxState.trace.steps.length - 1) {
+      stopSandboxDryRunAuto();
+      return;
+    }
+    sandboxState.trace.idx += 1;
+    renderSandboxDryRunTable();
+  }, 750);
+}
+
+function renderSandboxDryRunTable() {
+  const tbody = document.getElementById('sandboxDryRunRows');
+  const stepBadge = document.getElementById('sandboxDryRunStepCounter');
+  const lineBox = document.getElementById('sandboxDryRunLinePreview');
+  const outNote = document.getElementById('sandboxDryRunOutNote');
+  if (!tbody) return;
+
+  const tr = sandboxState.trace;
+  if (tr.error && !tr.steps.length) {
+    if (stepBadge) stepBadge.textContent = '錯誤';
+    if (lineBox) lineBox.textContent = tr.error;
+    tbody.innerHTML = '';
+    if (outNote) outNote.textContent = '';
+    return;
+  }
+  if (!tr.steps.length) {
+    if (stepBadge) stepBadge.textContent = '0 / 0';
+    if (lineBox) lineBox.textContent = '點擊「Dry-Run」或「重跑」開始追蹤';
+    tbody.innerHTML = '<tr><td colspan="2" class="py-2 text-center" style="color: var(--ink-muted);">尚無追蹤步驟</td></tr>';
+    if (outNote) outNote.textContent = '';
+    return;
+  }
+  const st = tr.steps[tr.idx] || tr.steps[0];
+  const codeText = (tr.codeLines[st.line - 1] || '').trim();
+  if (stepBadge) stepBadge.textContent = `步驟 ${tr.idx + 1} / ${tr.steps.length}`;
+  if (lineBox) {
+    const tag = st.event === 'return' ? '結束' : `第 ${st.line} 行`;
+    lineBox.textContent = `${tag} ▶ ${codeText || '（程式結束）'}`;
+  }
+  if (outNote) {
+    outNote.textContent = st.out ? `目前輸出：${st.out.replace(/\n/g, ' | ')}` : '目前輸出：（未輸出）';
+  }
+  const entries = Object.entries(st.vars || {});
+  if (!entries.length) {
+    tbody.innerHTML = '<tr><td colspan="2" class="py-2 text-center" style="color: var(--ink-muted);">此行尚未建立變數（按「下一步」查看賦值結果）</td></tr>';
+    return;
+  }
+  tbody.innerHTML = entries.map(([k, v]) => {
+    const valStr = typeof v === 'string' ? `"${v}"` : JSON.stringify(v);
+    return `<tr class="hairline-b"><td class="py-1.5 pr-2 font-semibold" style="color: var(--ink-primary);">${escapeHtml(k)}</td><td class="py-1.5" style="color: var(--accent-cyan-ink);">${escapeHtml(valStr)}</td></tr>`;
+  }).join('');
+}
