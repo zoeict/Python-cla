@@ -17,7 +17,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js" defer></script>
-  <link rel="stylesheet" href="./css/styles.css?v=8.15.1" />
+  <link rel="stylesheet" href="./css/styles.css?v=8.14.3" />
 </head>
 <body>
 
@@ -361,9 +361,9 @@
 
           </div>
 
-          <div class="holo-crystal-inner pt-2.5 hairline-t flex items-center gap-2.5">
-            <span class="t-mono px-2 py-0.5 rounded-md shrink-0 font-semibold" style="background: var(--bg-well); color: var(--ink-secondary);">老師評語</span>
-            <p id="homeTeacherFeedback" class="t-ctrl m-0" style="color: var(--ink-primary);">登入後自動載入個人成績與老師評語。</p>
+          <div class="holo-crystal-inner pt-2.5 hairline-t flex items-start sm:items-center gap-2.5">
+            <span class="t-mono px-2 py-0.5 rounded-md shrink-0 font-semibold" style="background: var(--bg-well); color: var(--ink-secondary);">編程指數公式</span>
+            <p id="homeProgFormula" class="t-ctrl m-0 leading-snug" style="color: var(--ink-secondary);">六大編程能力軸平均值；每軸 = 62% 累積信心度 [w/(w+18)] + 38% 目標覆蓋率，按題目難度（1.0–1.5×）及題型（1.0–1.4×）加權計算。</p>
           </div>
         </div>
 
@@ -373,7 +373,7 @@
             <div>
               <div class="flex items-center justify-between gap-2 mb-3">
                 <h3 class="t-body font-bold m-0">總分榜</h3>
-                <span class="t-mono px-2.5 py-0.5 rounded-full font-bold shrink-0" style="background: #E6FF00; color: #111111;">TOP 5</span>
+                <span class="t-mono px-2.5 py-0.5 rounded-full font-bold shrink-0" style="background: #E6FF00; color: #111111;">TOP 8</span>
               </div>
               <div id="lbOverallBody"><div class="py-5 text-center t-mono" style="color: var(--ink-muted);">載入中...</div></div>
             </div>
@@ -384,7 +384,7 @@
             <div>
               <div class="flex items-center justify-between gap-2 mb-3">
                 <h3 class="t-body font-bold m-0">自學分榜</h3>
-                <span class="t-mono px-2.5 py-0.5 rounded-full font-bold shrink-0" style="background: var(--accent-mint-soft); color: var(--accent-mint-ink);">TOP 5</span>
+                <span class="t-mono px-2.5 py-0.5 rounded-full font-bold shrink-0" style="background: var(--accent-mint-soft); color: var(--accent-mint-ink);">TOP 8</span>
               </div>
               <div id="lbSelfBody"><div class="py-5 text-center t-mono" style="color: var(--ink-muted);">載入中...</div></div>
             </div>
@@ -397,8 +397,8 @@
       <!-- Home Bottom-Right Build & Release Info -->
       <div class="flex justify-end pt-1">
         <div class="text-right t-mono text-[11px] leading-relaxed px-2.5 py-1.5 rounded-xl" style="color: var(--ink-muted); background: var(--bg-glass); border: 1px solid var(--hairline);">
-          <div>更新資訊：<span id="homeVersionLabel" class="font-semibold" style="color: var(--ink-secondary);">Python Lab V2</span></div>
-          <div>更新時間：<span id="homeUpdatedAt" class="font-semibold" style="color: var(--ink-secondary);">2026-12-01  20:50:46</span></div>
+          <div>更新資訊：<span id="homeVersionLabel" class="font-semibold" style="color: var(--ink-secondary);">Python Lab V1</span></div>
+          <div>更新時間：<span id="homeUpdatedAt" class="font-semibold" style="color: var(--ink-secondary);">2026-12-02  08:15:00</span></div>
         </div>
       </div>
     </section>
@@ -767,13 +767,13 @@
   </div>
 
   <!-- MODULAR SCRIPTS -->
-  <script src="./js/data-curriculum.js?v=8.15.1" defer></script>
-  <script src="./js/data-practice.js?v=8.15.1" defer></script>
-  <script src="./js/config.js?v=8.15.1" defer></script>
-  <script src="./js/api.js?v=8.15.1" defer></script>
-  <script src="./js/pyodide-engine.js?v=8.15.1" defer></script>
-  <script src="./js/fx-crystal-badge.js?v=8.15.1" defer></script>
-  <script src="./js/mascot-oei.js?v=8.15.1" defer></script>
-  <script src="./js/ui-app.js?v=8.15.1" defer></script>
+  <script src="./js/data-curriculum.js?v=8.14.3" defer></script>
+  <script src="./js/data-practice.js?v=8.14.3" defer></script>
+  <script src="./js/config.js?v=8.14.3" defer></script>
+  <script src="./js/api.js?v=8.14.3" defer></script>
+  <script src="./js/pyodide-engine.js?v=8.14.3" defer></script>
+  <script src="./js/fx-crystal-badge.js?v=8.14.3" defer></script>
+  <script src="./js/mascot-oei.js?v=8.14.3" defer></script>
+  <script src="./js/ui-app.js?v=8.14.3" defer></script>
 </body>
 </html>

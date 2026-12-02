@@ -715,7 +715,10 @@ html[data-theme="dark"] .lb-row.is-rank-1 {
   color: #111111;
 }
 .lb-row.is-rank-4 .lb-badge,
-.lb-row.is-rank-5 .lb-badge {
+.lb-row.is-rank-5 .lb-badge,
+.lb-row.is-rank-6 .lb-badge,
+.lb-row.is-rank-7 .lb-badge,
+.lb-row.is-rank-8 .lb-badge {
   background: var(--bg-card);
   color: var(--ink-muted);
   border: 1px solid var(--hairline-strong);
@@ -831,15 +834,21 @@ html[data-theme="dark"] .q-select:focus {
   border-color: #E6FF00;
 }
 
-/* Rank 4-5: No grey background box */
+/* Rank 4-8: No grey background box */
 .lb-row.is-rank-4,
-.lb-row.is-rank-5 {
+.lb-row.is-rank-5,
+.lb-row.is-rank-6,
+.lb-row.is-rank-7,
+.lb-row.is-rank-8 {
   background: transparent !important;
   border-color: transparent !important;
   padding: 6px 11px;
 }
 .lb-row.is-rank-4:hover,
-.lb-row.is-rank-5:hover {
+.lb-row.is-rank-5:hover,
+.lb-row.is-rank-6:hover,
+.lb-row.is-rank-7:hover,
+.lb-row.is-rank-8:hover {
   background: var(--bg-well) !important;
 }
 

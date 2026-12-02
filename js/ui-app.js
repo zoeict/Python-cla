@@ -400,22 +400,8 @@ function syncHomeProgress() {
   setEl('hero-row-textbook-num', `${t}/${tTot}`);
   setEl('hero-row-extra-num', `${e}/${eTot}`);
 
-  if (!state.selectedTargetEmail) {
-    const levelsArr = (typeof LEVELS !== 'undefined' && Array.isArray(LEVELS)) ? LEVELS : [];
-    const t1QuestCount = levelsArr.filter((x) => Number(x.ch) > 0 && Number(x.ch) <= 11).length || 66;
-    const qDen = state.term2OpenByTeacher ? gTot : Math.min(gTot, t1QuestCount);
-    const tbDen = Math.min(40, tTot);
-    const prDen = Math.min(50, eTot);
-    const fastProgScore = Math.round(
-      (qDen > 0 ? Math.min(1, g / qDen) * 70 : 0) +
-      (tbDen > 0 ? Math.min(1, t / tbDen) * 20 : 0) +
-      (prDen > 0 ? Math.min(1, e / prDen) * 10 : 0)
-    );
-    const scEl = document.getElementById('progMasteryScore');
-    if (scEl) scEl.textContent = String(fastProgScore);
-    if (typeof updateProgrammingRadar === 'function') {
-      updateProgrammingRadar();
-    }
+  if (typeof updateProgrammingRadar === 'function' && !state.selectedTargetEmail) {
+    updateProgrammingRadar();
   }
 }
 
@@ -558,6 +544,9 @@ function updateProgrammingRadar(customCompleted, customTbDone, customPracticeDon
   });
 
   _lastProgScores = scores;
+  const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+  const scEl = document.getElementById('progMasteryScore');
+  if (scEl) scEl.textContent = String(avg);
 
   const cx = 190, cy = 168, maxR = 92;
   const pts = [];
@@ -635,28 +624,7 @@ function renderHomeProfile(p) {
   if (hwEl) hwEl.textContent = hasVal(gr.hwScore) ? String(Math.round(Number(gr.hwScore))) : '--';
   if (testEl) testEl.textContent = hasVal(gr.testScore) ? String(Math.round(Number(gr.testScore))) : '--';
 
-  const progEl = document.getElementById('progMasteryScore');
-  if (progEl) {
-    if (p && hasVal(p.progScore)) {
-      progEl.textContent = String(Math.max(0, Math.min(100, Math.round(Number(p.progScore)))));
-    } else if (p && (hasVal(p.questDone) || hasVal(p.tbDone) || hasVal(p.prDone))) {
-      const qTotP = Number(p.questTotal) || 138;
-      const qDen = state.term2OpenByTeacher ? qTotP : Math.min(qTotP, 66);
-      const tbDen = Math.min(40, Number(p.tbTotal) || 95);
-      const prDen = Math.min(50, Number(p.prTotal) || 348);
-      const qR = qDen > 0 ? Math.min(1, Number(p.questDone || 0) / qDen) : 0;
-      const tR = tbDen > 0 ? Math.min(1, Number(p.tbDone || 0) / tbDen) : 0;
-      const pR = prDen > 0 ? Math.min(1, Number(p.prDone || 0) / prDen) : 0;
-      progEl.textContent = String(Math.round(qR * 70 + tR * 20 + pR * 10));
-    } else {
-      progEl.textContent = '0';
-    }
-  }
-
   renderIct7Radar(p);
-
-  const fbEl = document.getElementById('homeTeacherFeedback');
-  if (fbEl) fbEl.textContent = gr.feedback || (p.hasGrades ? '表現穩定，繼續保持！' : '老師尚未輸入最新評語。');
 }
 
 
@@ -677,33 +645,7 @@ function populateTeacherStudentSelect(list) {
   const sel = document.getElementById('homeTeacherStudentSelect');
   if (!sel || !Array.isArray(list)) return;
   const prev = sel.value;
-  const parseClsNo = (s) => {
-    let cls = String((s && s.cls) || '').trim().toUpperCase();
-    let no = parseInt(String((s && s.no) || '').replace(/\D+/g, ''), 10);
-    if (!cls || isNaN(no)) {
-      const m = String((s && s.label) || '').trim().match(/^([0-9A-Za-z]+)\s+(\d+)號/);
-      if (m) {
-        if (!cls) cls = m[1].toUpperCase();
-        if (isNaN(no)) no = parseInt(m[2], 10);
-      }
-    }
-    return { cls, no };
-  };
-  const sorted = [...list].sort((a, b) => {
-    const pA = parseClsNo(a);
-    const pB = parseClsNo(b);
-    if (pA.cls !== pB.cls) {
-      if (!pA.cls) return 1;
-      if (!pB.cls) return -1;
-      return pA.cls.localeCompare(pB.cls, undefined, { numeric: true });
-    }
-    const hasA = !isNaN(pA.no);
-    const hasB = !isNaN(pB.no);
-    if (hasA && hasB && pA.no !== pB.no) return pA.no - pB.no;
-    if (hasA !== hasB) return hasA ? -1 : 1;
-    return String(a.label || '').localeCompare(String(b.label || ''), undefined, { numeric: true });
-  });
-  sel.innerHTML = '<option value="">檢視本人</option>' + sorted.map((s) =>
+  sel.innerHTML = '<option value="">檢視本人</option>' + list.map((s) =>
     `<option value="${escapeHtml(s.email)}">${escapeHtml(s.label)}</option>`
   ).join('');
   if (prev) sel.value = prev;
@@ -725,8 +667,8 @@ async function onTeacherSelectStudent(email) {
     updateProgrammingRadar(state.completed, tbState.done, practiceState.done);
     return;
   }
-  if (_teacherStudentProgCache[key]) {
-    const c = _teacherStudentProgCache[key];
+  if (_teacherStudentProgCache[state.selectedTargetEmail]) {
+    const c = _teacherStudentProgCache[state.selectedTargetEmail];
     updateProgrammingRadar(c.completed, c.tbDone, c.practiceDone);
     return;
   }
@@ -760,17 +702,17 @@ function renderHomeLeaderboards(lbs, myRank) {
     const box = document.getElementById(containerId);
     const myEl = document.getElementById(myId);
     if (!box) return;
-    const valid = (rows || []).slice(0, 5);
+    const valid = (rows || []).slice(0, 8);
     if (!valid.length) {
       box.innerHTML = '<div class="py-5 text-center t-mono" style="color: var(--ink-muted);">暫未有上榜紀錄</div>';
     } else {
       const maxVal = Math.max(1, ...valid.map((x) => parseNum(x.score)));
-      const barColors = ['#E6FF00', '#94A3B8', '#FB923C', accentBarColor, accentBarColor];
       box.innerHTML = '<div class="lb-list">' + valid.map((item, idx) => {
         const rank = idx + 1;
         const val = parseNum(item.score);
         const pct = Math.max(10, Math.round((val / maxVal) * 100));
         const sc = splitScore(item.score);
+        const barColor = idx === 0 ? '#E6FF00' : (idx === 1 ? '#94A3B8' : (idx === 2 ? '#FB923C' : accentBarColor));
         const crown = '';
         return `
           <div class="lb-row is-rank-${rank}">
@@ -781,7 +723,7 @@ function renderHomeLeaderboards(lbs, myRank) {
                 <span class="lb-score"><span>${escapeHtml(sc.num)}</span><span class="lb-score-unit">${escapeHtml(sc.unit)}</span></span>
               </div>
               <div class="lb-bar-track">
-                <div class="lb-bar-fill" style="width:${pct}%; background:${barColors[idx]};"></div>
+                <div class="lb-bar-fill" style="width:${pct}%; background:${barColor};"></div>
               </div>
             </div>
           </div>
@@ -1306,7 +1248,7 @@ function resetCode() {
   clearDraft(state.tab, q.id);
   const editor = document.getElementById('codeEditor');
   editor.value = q.starter || '';
-  markAuditSystemFill(editor.value, true);
+  markAuditSystemFill(editor.value);
   updateLineNumbers();
   showToast('已重設程式碼');
 }
