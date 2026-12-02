@@ -2419,7 +2419,7 @@ function updateSandboxLineNumbers() {
   const gutter = document.getElementById('sandboxLineNumbers');
   if (!ed || !gutter) return;
   const lines = Math.max(15, (ed.value || '').split('\n').length);
-  gutter.textContent = Array.from({ length: lines }, (_, i) => i + 1).join('\n');
+  gutter.innerHTML = Array.from({ length: lines }, (_, i) => i + 1).join('<br>');
   gutter.scrollTop = ed.scrollTop;
 }
 

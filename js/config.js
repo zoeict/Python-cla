@@ -1,7 +1,7 @@
 // =========================================================================
 // PYTHON LAB v7.1 — CONFIG, CONSTANTS & GLOBAL STATE
 // =========================================================================
-const APP_VERSION = '2026.12.02-v8.14.7';
+const APP_VERSION = '2026.12.02-v8.14.8';
 const APP_VERSION_LABEL = 'Python Lab V3';
 const APP_UPDATED_AT = '2026-12-02  09:20:00';
 
