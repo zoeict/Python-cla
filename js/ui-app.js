@@ -2059,7 +2059,7 @@ function buildCatalogHtml() {
         ${c.subs.map(([sc, stitle]) => {
           const subAll = vis.filter((x) => x.subCode === sc);
           const subDone = subAll.filter((x) => practiceState.done[x.id]).length;
-          return `<button type="button" data-sub="${escapeHtml(sc)}" onclick="jumpToExtraSub(this.dataset.sub)" class="drawer-item ${state.activeSubCode === sc ? 'is-active' : ''}" style="background: var(--bg-card);">
+          return `<button type="button" data-sub="${escapeHtml(sc)}" onclick="jumpToExtraSub(this.dataset.sub)" class="drawer-item drawer-item-card ${state.activeSubCode === sc ? 'is-active' : ''}">
             <span class="t-ctrl truncate">${escapeHtml(stitle)}</span>
             <span class="t-mono shrink-0" style="color: var(--ink-muted);">${subDone}/${subAll.length}</span>
           </button>`;

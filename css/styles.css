@@ -473,9 +473,10 @@ html[data-theme="dark"] .mcq-opt:hover { border-color: #E6FF00; }
   cursor: pointer;
   transition: background-color 0.14s ease, color 0.14s ease;
 }
-.drawer-item:hover { background-color: #E6FF00; color: #111111; }
+.drawer-item-card { background-color: var(--bg-card); }
+.drawer-item:hover { background-color: #E6FF00 !important; color: #111111 !important; }
 .drawer-item:hover span { color: #111111 !important; }
-.drawer-item.is-active { background-color: #E6FF00; color: #111111; font-weight: 700; }
+.drawer-item.is-active { background-color: #E6FF00 !important; color: #111111 !important; font-weight: 700; }
 .drawer-item.is-active span { color: #111111 !important; }
 
 /* Toggle Switch */
