@@ -544,9 +544,18 @@ function updateProgrammingRadar(customCompleted, customTbDone, customPracticeDon
   });
 
   _lastProgScores = scores;
-  const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+  const qDoneCnt = Object.keys(compMap).filter((k) => compMap[k]).length;
+  const tbDoneCnt = Object.keys(tbMap).filter((k) => tbMap[k]).length;
+  const prDoneCnt = Object.keys(prMap).filter((k) => prMap[k]).length;
+  const qTotCnt = (typeof LEVELS !== 'undefined' && LEVELS.length) ? LEVELS.length : 138;
+  const tbTotCnt = (typeof TEXTBOOK_EXAMPLES !== 'undefined' && TEXTBOOK_EXAMPLES.length) ? TEXTBOOK_EXAMPLES.length : 95;
+  const prTotCnt = prBank.length || 521;
+  const qPct = Math.min(100, (qDoneCnt / qTotCnt) * 100);
+  const tbPct = Math.min(100, (tbDoneCnt / tbTotCnt) * 100);
+  const prPct = Math.min(100, (prDoneCnt / prTotCnt) * 100);
+  const progIdx = Math.round(qPct * 0.70 + tbPct * 0.15 + prPct * 0.15);
   const scEl = document.getElementById('progMasteryScore');
-  if (scEl) scEl.textContent = String(avg);
+  if (scEl) scEl.textContent = String(progIdx);
 
   const cx = 190, cy = 168, maxR = 92;
   const pts = [];
