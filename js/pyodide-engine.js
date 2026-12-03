@@ -293,6 +293,13 @@ function renderPracticeMd(md) {
       out.push(codeBlocks[Number(trimmed.match(/^@@CODEBLOCK_(\d+)@@$/)[1])]);
       i++; continue;
     }
+    const imgMatch = trimmed.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
+    if (imgMatch) {
+      const alt = escapeHtml(imgMatch[1] || '流程圖');
+      const src = escapeHtml(imgMatch[2]);
+      out.push(`<div class="flowchart-figure my-2.5"><img src="${src}" alt="${alt}" class="flowchart-img" loading="lazy" /></div>`);
+      i++; continue;
+    }
     if (trimmed.startsWith('|') && i + 1 < lines.length && /^\|[\s:\-|]+\|$/.test(lines[i + 1].trim())) {
       const tblLines = [];
       while (i < lines.length && lines[i].trim().startsWith('|')) { tblLines.push(lines[i].trim()); i++; }

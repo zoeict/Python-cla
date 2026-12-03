@@ -1911,3 +1911,20 @@ html[data-theme="dark"] .kpi-tile.is-primary {
   padding: 8px 22px !important;
   font-size: 13px !important;
 }
+
+/* HKDSE Standard Flowchart Figure (Always crisp paper-white card in Light & Dark themes) */
+.flowchart-figure {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #FFFFFF;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 14px;
+  padding: 12px 14px;
+  overflow-x: auto;
+}
+.flowchart-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}

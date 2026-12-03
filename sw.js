@@ -1,5 +1,5 @@
-const CACHE_NAME = 'python-lab-v8-14-9';
-const ASSET_VER = '?v=8.14.9';
+const CACHE_NAME = 'python-lab-v8-14-10';
+const ASSET_VER = '?v=8.14.10';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -30,7 +30,16 @@ const STATIC_ASSETS = [
   './assets/img/oei/run.gif',
   './assets/img/oei/sleep.gif',
   './assets/img/oei/dizzy.gif',
-  './assets/img/oei/angry.gif'
+  './assets/img/oei/angry.gif',
+  './assets/img/flowcharts/fc-01-cube.svg',
+  './assets/img/flowcharts/fc-02-ab-branch.svg',
+  './assets/img/flowcharts/fc-03-pass-fail.svg',
+  './assets/img/flowcharts/fc-04-multiway-if.svg',
+  './assets/img/flowcharts/fc-05-pretest-loop.svg',
+  './assets/img/flowcharts/fc-06-count-not8.svg',
+  './assets/img/flowcharts/fc-07-array-delete.svg',
+  './assets/img/flowcharts/fc-08-while-xy.svg',
+  './assets/img/flowcharts/fc-09-array-loop.svg'
 ];
 
 self.addEventListener('install', (event) => {
