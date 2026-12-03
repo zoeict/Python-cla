@@ -1129,7 +1129,7 @@ async function renderCodingWorkbench(q) {
     ? `第 ${tbIdx >= 0 ? tbIdx + 1 : 1} 題 · ${shortenCatalogTitle(q.title)}`
     : `${chIdx >= 0 ? chIdx + 1 : (q.tier || 1)}. ${String(q.title || '').replace(/^程度[一二三四五六1-6][：:]\s*/, '')}`;
   document.getElementById('codeTitle').textContent = cleanTitle;
-  document.getElementById('codePrompt').textContent = isTb ? (q.taskPrompt || q.concept || '') : (q.prompt || '');
+  document.getElementById('codePrompt').innerHTML = renderPromptHtml(isTb ? (q.taskPrompt || q.concept || '') : (q.prompt || ''));
   document.getElementById('codeFilename').textContent = isTb ? 'solution.py' : `${q.lcode || q.id}_${q.tier || 1}.py`;
   document.getElementById('codePassedBadge').classList.toggle('hidden', !passed);
   document.getElementById('codeNextBtn')?.classList.toggle('hidden', !passed);
