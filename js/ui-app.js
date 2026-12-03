@@ -2698,3 +2698,49 @@ function renderSandboxDryRunTable() {
     return `<tr class="hairline-b"><td class="py-1.5 pr-2 font-semibold" style="color: var(--ink-primary);">${escapeHtml(k)}</td><td class="py-1.5" style="color: var(--accent-cyan-ink);">${escapeHtml(valStr)}</td></tr>`;
   }).join('');
 }
+
+function renderPromptHtml(raw) {
+  const txt = String(raw || '').replace(/\r\n/g, '\n').trim();
+  if (!txt) return '';
+  const fmtInline = (s) => {
+    let out = escapeHtml(s);
+    out = out.replace(/&lt;br\s*\/?&gt;/gi, '<br>');
+    out = out.replace(/`([^`]+)`/g, '<code class="t-mono px-1 py-0.5 rounded text-[12px]" style="background: var(--bg-well); color: var(--ink-primary);">$1</code>');
+    out = out.replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold">$1</strong>');
+    return out;
+  };
+  const lines = txt.split('\n');
+  const blocks = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i].trim();
+    if (!line) { i++; continue; }
+    if (line.startsWith('|') && i + 1 < lines.length && /^\|[\s:\-|]+\|$/.test(lines[i + 1].trim())) {
+      const parseCells = (ln) => ln.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+      const headers = parseCells(lines[i]);
+      i += 2;
+      const bodyRows = [];
+      while (i < lines.length && lines[i].trim().startsWith('|')) {
+        bodyRows.push(parseCells(lines[i]));
+        i++;
+      }
+      const thHtml = headers.map((h) => `<th class="px-2.5 py-1.5 text-left font-semibold whitespace-nowrap" style="background: var(--bg-well); border: 1px solid var(--hairline-strong); color: var(--ink-primary);">${fmtInline(h)}</th>`).join('');
+      const trHtml = bodyRows.map((row) => `<tr>${row.map((c) => `<td class="px-2.5 py-1.5 align-top" style="border: 1px solid var(--hairline-strong); color: var(--ink-primary);">${fmtInline(c)}</td>`).join('')}</tr>`).join('');
+      blocks.push(`<div class="overflow-x-auto my-1.5"><table class="w-full border-collapse text-[13px] leading-snug rounded-lg overflow-hidden" style="border: 1px solid var(--hairline-strong);"><thead><tr>${thHtml}</tr></thead><tbody>${trHtml}</tbody></table></div>`);
+      continue;
+    }
+    if (/^[•\-–]\s+/.test(line)) {
+      const items = [];
+      while (i < lines.length && /^[•\-–]\s+/.test(lines[i].trim())) {
+        items.push(`<li>${fmtInline(lines[i].trim().replace(/^[•\-–]\s+/, ''))}</li>`);
+        i++;
+      }
+      blocks.push(`<ul class="list-disc pl-5 m-0 space-y-1">${items.join('')}</ul>`);
+      continue;
+    }
+    blocks.push(`<p class="m-0 leading-relaxed">${fmtInline(line)}</p>`);
+    i++;
+  }
+  return blocks.join('');
+}
+
