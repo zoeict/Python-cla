@@ -1,9 +1,9 @@
 // =========================================================================
 // PYTHON LAB v7.1 — CONFIG, CONSTANTS & GLOBAL STATE
 // =========================================================================
-const APP_VERSION = '2026.12.03-v8.14.11';
+const APP_VERSION = '2026.12.04-v8.14.12';
 const APP_VERSION_LABEL = 'Python Lab V3';
-const APP_UPDATED_AT = '2026-12-03  23:40:00';
+const APP_UPDATED_AT = '2026-12-04  00:15:00';
 
 const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxH9ECHTX-6AmQspSoqz-XTyF50q81NGJPFUzJhOvneoPaC48okmOkAn8nNQ26OmdbV/exec";
 const GOOGLE_CLIENT_ID = "13333491283-9l610elv8e5vqglneb26nq9risf8i11a.apps.googleusercontent.com";
@@ -152,7 +152,7 @@ function getVisiblePracticeBank() {
 }
 
 function getChapterStats(ch) {
-  const items = (typeof LEVELS !== 'undefined' ? LEVELS : []).filter((l) => l.ch === ch);
+  const items = (typeof LEVELS !== 'undefined' ? LEVELS : []).filter((l) => Number(l.ch) === Number(ch));
   const done = items.filter((l) => state.completed[l.id]).length;
   return { total: items.length, done, cleared: done === items.length && items.length > 0 };
 }
@@ -169,13 +169,13 @@ function isTerm2UnlockedForStudent() {
 
 function getLessonByCh(ch) {
   return (typeof LESSONS !== 'undefined' && Array.isArray(LESSONS))
-    ? (LESSONS.find((l) => l.ch === ch) || null)
+    ? (LESSONS.find((l) => Number(l.ch) === Number(ch)) || null)
     : null;
 }
 
 function isChapterUnlocked(ch) {
   const list = (typeof LESSONS !== 'undefined' && Array.isArray(LESSONS)) ? LESSONS : [];
-  const idx = list.findIndex((l) => l.ch === ch);
+  const idx = list.findIndex((l) => Number(l.ch) === Number(ch));
   if (idx <= 0) return true;
   if (isTeacherUser()) return true;
   const les = list[idx];

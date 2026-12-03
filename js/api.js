@@ -194,7 +194,8 @@ const _v7LoadingPromises = {};
 function _getSessionQCacheKey(mod) {
   const em = (state.student && state.student.email) ? String(state.student.email).toLowerCase() : 'anon';
   const t2 = state.term2OpenByTeacher ? '1' : '0';
-  return `pl_qcache_v71_${mod}_${em}_${t2}`;
+  const ver = (typeof APP_VERSION !== 'undefined' ? APP_VERSION : 'v8');
+  return `pl_qcache_${ver}_${mod}_${em}_${t2}`;
 }
 
 function _hydrateLoadedModule(mod, items) {

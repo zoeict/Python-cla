@@ -859,7 +859,7 @@ function getPillBarQuestions() {
   let list = [];
   if (state.tab === 'graded') {
     const ch = activeQ ? activeQ.ch : 1;
-    list = (typeof LEVELS !== 'undefined' ? LEVELS : []).filter((q) => q.ch === ch);
+    list = (typeof LEVELS !== 'undefined' ? LEVELS : []).filter((q) => Number(q.ch) === Number(ch));
   } else {
     list = getFullTabList();
   }
@@ -953,7 +953,7 @@ function handleGradedLessonClearCheck(q, beforeCleared) {
     if (window.CrystalBadgeEngine) {
       setTimeout(() => window.CrystalBadgeEngine.trigger({
         kind: 'graded',
-        lv: Math.max(1, (typeof LESSONS !== 'undefined' ? LESSONS.findIndex((l) => l.ch === q.ch) + 1 : Number(q.ch) || 1)),
+        lv: Math.max(1, (typeof LESSONS !== 'undefined' ? LESSONS.findIndex((l) => Number(l.ch) === Number(q.ch)) + 1 : Number(q.ch) || 1)),
         title: `完成 ${lesName} 全部題目`,
         subtitle: '正式解鎖下一課，繼續衝刺！',
         enableAudio: state.soundOn
@@ -1123,7 +1123,7 @@ async function renderCodingWorkbench(q) {
 
   const tbPool = isTb ? getFullTabList() : [];
   const tbIdx = isTb ? tbPool.findIndex((x) => x.id === q.id) : -1;
-  const chList = !isTb ? (typeof LEVELS !== 'undefined' ? LEVELS : []).filter((x) => x.ch === q.ch) : [];
+  const chList = !isTb ? (typeof LEVELS !== 'undefined' ? LEVELS : []).filter((x) => Number(x.ch) === Number(q.ch)) : [];
   const chIdx = !isTb ? chList.findIndex((x) => x.id === q.id) : -1;
   const cleanTitle = isTb
     ? `第 ${tbIdx >= 0 ? tbIdx + 1 : 1} 題 · ${shortenCatalogTitle(q.title)}`
@@ -1610,7 +1610,7 @@ async function renderDebugQuiz(q) {
   state.selectedMcqB = null;
   _dqHasPartB = Boolean(Array.isArray(q.compareMcqOptions) && q.compareMcqOptions.length > 0);
 
-  const dqChIdx = (typeof LEVELS !== 'undefined' ? LEVELS : []).filter((x) => x.ch === q.ch).findIndex((x) => x.id === q.id);
+  const dqChIdx = (typeof LEVELS !== 'undefined' ? LEVELS : []).filter((x) => Number(x.ch) === Number(q.ch)).findIndex((x) => x.id === q.id);
   document.getElementById('dqTitle').textContent = `${dqChIdx >= 0 ? dqChIdx + 1 : (q.tier || 5)}. ${q.title || '空運行與算法分析'}`;
   document.getElementById('dqPassedBadge').classList.toggle('hidden', !state.completed[q.id]);
   document.getElementById('dqNextBtn')?.classList.toggle('hidden', !state.completed[q.id]);
@@ -1760,7 +1760,7 @@ let _drBusy = false;
 async function renderDryRunFindOut(q) {
   _drBusy = false;
   resetSilentAudit(q.id, '');
-  const drChIdx = (typeof LEVELS !== 'undefined' ? LEVELS : []).filter((x) => x.ch === q.ch).findIndex((x) => x.id === q.id);
+  const drChIdx = (typeof LEVELS !== 'undefined' ? LEVELS : []).filter((x) => Number(x.ch) === Number(q.ch)).findIndex((x) => x.id === q.id);
   document.getElementById('drTitle').textContent = `${drChIdx >= 0 ? drChIdx + 1 : (q.tier || 6)}. ${q.title || '空運行找輸出'}`;
   document.getElementById('drPassedBadge').classList.toggle('hidden', !state.completed[q.id]);
   document.getElementById('drNextBtn')?.classList.toggle('hidden', !state.completed[q.id]);
@@ -2007,7 +2007,7 @@ function buildCatalogHtml() {
         ${arr.map((les) => {
           const st = getChapterStats(les.ch);
           const unl = isChapterUnlocked(les.ch);
-          const isAct = les.ch === activeCh;
+          const isAct = Number(les.ch) === Number(activeCh);
           const totDisp = st.total > 0 ? st.total : (les.ch === 2.5 ? 4 : 6);
           return `<button type="button" onclick="jumpToGradedLesson(${les.ch})" class="drawer-item ${isAct ? 'is-active' : ''}" style="opacity: ${unl ? '1' : '0.52'};">
             <span class="t-ctrl font-semibold truncate">${les.lcode} ${escapeHtml((typeof LESSON_SHORT_TITLES !== "undefined" && LESSON_SHORT_TITLES[les.ch]) || shortenCatalogTitle(les.title))}</span>
@@ -2186,10 +2186,16 @@ async function jumpToGradedLesson(ch) {
   if (!_v7LoadedModules.quest) {
     await ensureModuleQuestionsLoaded('quest', false, false);
   }
-  const chItems = (typeof LEVELS !== 'undefined' ? LEVELS : []).filter((x) => x.ch === ch);
+  let chItems = (typeof LEVELS !== 'undefined' ? LEVELS : []).filter((x) => Number(x.ch) === Number(ch));
+  if (!chItems.length) {
+    await ensureModuleQuestionsLoaded('quest', true, false);
+    chItems = (typeof LEVELS !== 'undefined' ? LEVELS : []).filter((x) => Number(x.ch) === Number(ch));
+  }
   const target = chItems.find((x) => !state.completed[x.id]) || chItems[0];
   if (target) {
     selectQuestion(target.id, true);
+  } else {
+    showToast('此課次題目尚未載入，請確認 Google Sheet 已匯入最新題庫並按「清除題庫快取」', true);
   }
   closeDrawers();
 }
