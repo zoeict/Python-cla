@@ -338,7 +338,7 @@ async function toggleTeacherOption(key) {
 // --- Home Page ---
 let _heroRingStats = {
   total: { label: '總進度', pct: 0, num: '0/754' },
-  graded: { label: '計分練習', pct: 0, num: '0/138' },
+  graded: { label: '計分練習', pct: 0, num: '0/142' },
   textbook: { label: '課本例題', pct: 0, num: '0/95' },
   extra: { label: '額外操練', pct: 0, num: '0/521' }
 };
@@ -367,7 +367,7 @@ function syncHomeProgress() {
   const g = Object.keys(state.completed || {}).length;
   const t = Object.keys(tbState.done || {}).length;
   const e = Object.keys(practiceState.done || {}).length;
-  const gTot = (typeof LEVELS !== 'undefined' && LEVELS.length) ? LEVELS.length : 138;
+  const gTot = (typeof LEVELS !== 'undefined' && LEVELS.length) ? LEVELS.length : 142;
   const tTot = (typeof TEXTBOOK_EXAMPLES !== 'undefined' && TEXTBOOK_EXAMPLES.length) ? TEXTBOOK_EXAMPLES.length : 95;
   const eTot = getVisiblePracticeBank().length || 521;
   const total = g + t + e;
@@ -441,8 +441,8 @@ function mapItemToProgAxes(item, kind) {
   if (kind === 'quest') {
     const ch = Number(item.ch || 1);
     if (ch === 1 || ch === 10 || ch === 14) axes.add(0);
-    if (ch === 2 || ch === 12 || ch === 15 || ch === 22) axes.add(1);
-    if (ch === 1 || ch === 2 || ch === 3 || ch === 4 || ch === 12) axes.add(2);
+    if (ch === 2 || ch === 2.5 || ch === 12 || ch === 15 || ch === 22) axes.add(1);
+    if (ch === 1 || ch === 2 || ch === 2.5 || ch === 3 || ch === 4 || ch === 12) axes.add(2);
     if ([5, 6, 7, 8, 9, 13, 17, 18, 19, 20, 21, 22].includes(ch)) axes.add(3);
     if (ch === 11 || item.type === 'debug_quiz' || item.type === 'dryrun') axes.add(4);
     if (item.type === 'py' || ch === 15 || ch === 16 || ch === 23) axes.add(5);
@@ -549,7 +549,7 @@ function updateProgrammingRadar(customCompleted, customTbDone, customPracticeDon
     const qDoneCnt = Object.keys(compMap).filter((k) => compMap[k]).length;
     const tbDoneCnt = Object.keys(tbMap).filter((k) => tbMap[k]).length;
     const prDoneCnt = Object.keys(prMap).filter((k) => prMap[k]).length;
-    const qTotCnt = (typeof LEVELS !== 'undefined' && LEVELS.length) ? LEVELS.length : 138;
+    const qTotCnt = (typeof LEVELS !== 'undefined' && LEVELS.length) ? LEVELS.length : 142;
     const tbTotCnt = (typeof TEXTBOOK_EXAMPLES !== 'undefined' && TEXTBOOK_EXAMPLES.length) ? TEXTBOOK_EXAMPLES.length : 95;
     const prTotCnt = prBank.length || 521;
     const qPct = Math.min(100, (qDoneCnt / qTotCnt) * 100);
@@ -926,7 +926,7 @@ function refreshPracticeBadgesOnly() {
   renderSegmentedQuestionNav(pillList, activeId, false);
 
   if (state.tab === 'graded' && activeQ) {
-    const les = (typeof LESSONS !== 'undefined' ? LESSONS[activeQ.ch - 1] : null);
+    const les = getLessonByCh(activeQ.ch);
     const st = getChapterStats(activeQ.ch);
     const metaEl = document.getElementById('codeChapterMeta');
     if (metaEl && les) {
@@ -948,12 +948,12 @@ function handleGradedLessonClearCheck(q, beforeCleared) {
       ensureModuleQuestionsLoaded('quest', true, true);
     }
     if (window.MascotOEI) window.MascotOEI.react('lesson_clear');
-    const les = (typeof LESSONS !== 'undefined' ? LESSONS[q.ch - 1] : null);
+    const les = getLessonByCh(q.ch);
     const lesName = les ? `${les.lcode} ${(typeof LESSON_SHORT_TITLES !== 'undefined' && LESSON_SHORT_TITLES[les.ch]) || ''}` : `第 ${q.ch} 課`;
     if (window.CrystalBadgeEngine) {
       setTimeout(() => window.CrystalBadgeEngine.trigger({
         kind: 'graded',
-        lv: Math.max(1, Number(q.ch) || 1),
+        lv: Math.max(1, (typeof LESSONS !== 'undefined' ? LESSONS.findIndex((l) => l.ch === q.ch) + 1 : Number(q.ch) || 1)),
         title: `完成 ${lesName} 全部題目`,
         subtitle: '正式解鎖下一課，繼續衝刺！',
         enableAudio: state.soundOn
@@ -1146,7 +1146,7 @@ async function renderCodingWorkbench(q) {
     const tbDoneInPool = tbPool.filter((x) => tbState.done[x.id]).length;
     document.getElementById('codeChapterMeta').textContent = `${tbDoneInPool}/${tbPool.length}`;
   } else {
-    const les = (typeof LESSONS !== 'undefined' ? LESSONS[q.ch - 1] : null);
+    const les = getLessonByCh(q.ch);
     const st = getChapterStats(q.ch);
     b1.textContent = `+${q.xp || 20} 分`;
     b1.style.background = 'var(--accent-lemon-soft)';
@@ -2008,7 +2008,7 @@ function buildCatalogHtml() {
           const st = getChapterStats(les.ch);
           const unl = isChapterUnlocked(les.ch);
           const isAct = les.ch === activeCh;
-          const totDisp = st.total > 0 ? st.total : 6;
+          const totDisp = st.total > 0 ? st.total : (les.ch === 2.5 ? 4 : 6);
           return `<button type="button" onclick="jumpToGradedLesson(${les.ch})" class="drawer-item ${isAct ? 'is-active' : ''}" style="opacity: ${unl ? '1' : '0.52'};">
             <span class="t-ctrl font-semibold truncate">${les.lcode} ${escapeHtml((typeof LESSON_SHORT_TITLES !== "undefined" && LESSON_SHORT_TITLES[les.ch]) || shortenCatalogTitle(les.title))}</span>
             <span class="t-mono shrink-0" style="color: ${st.cleared ? 'var(--accent-mint-ink)' : 'var(--ink-muted)'};">${unl ? `${st.done}/${totDisp}` : '🔒'}</span>
@@ -2144,7 +2144,7 @@ function openDrawer(type) {
         </div>
       `;
     } else if (q && typeof LESSONS !== 'undefined') {
-      const les = LESSONS[q.ch - 1];
+      const les = getLessonByCh(q.ch);
       if (les) {
         body.innerHTML = `
           <div class="space-y-3">

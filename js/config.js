@@ -1,9 +1,9 @@
 // =========================================================================
 // PYTHON LAB v7.1 — CONFIG, CONSTANTS & GLOBAL STATE
 // =========================================================================
-const APP_VERSION = '2026.12.02-v8.14.10';
+const APP_VERSION = '2026.12.03-v8.14.11';
 const APP_VERSION_LABEL = 'Python Lab V3';
-const APP_UPDATED_AT = '2026-12-03  22:00:00';
+const APP_UPDATED_AT = '2026-12-03  23:40:00';
 
 const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxH9ECHTX-6AmQspSoqz-XTyF50q81NGJPFUzJhOvneoPaC48okmOkAn8nNQ26OmdbV/exec";
 const GOOGLE_CLIENT_ID = "13333491283-9l610elv8e5vqglneb26nq9risf8i11a.apps.googleusercontent.com";
@@ -32,6 +32,7 @@ function getAllowedDomain() {
 const LESSON_SHORT_TITLES = {
   1: "順序結構與變量交換",
   2: "條件判斷與多分支",
+  2.5: "進階嵌套選擇與縮排",
   3: "條件循環與結束值",
   4: "計數循環與累加器",
   5: "一維陣列與反轉",
@@ -166,19 +167,27 @@ function isTerm2UnlockedForStudent() {
   return Boolean(state.term2OpenByTeacher) && isTerm1AllCleared();
 }
 
+function getLessonByCh(ch) {
+  return (typeof LESSONS !== 'undefined' && Array.isArray(LESSONS))
+    ? (LESSONS.find((l) => l.ch === ch) || null)
+    : null;
+}
+
 function isChapterUnlocked(ch) {
-  if (ch <= 1) return true;
+  const list = (typeof LESSONS !== 'undefined' && Array.isArray(LESSONS)) ? LESSONS : [];
+  const idx = list.findIndex((l) => l.ch === ch);
+  if (idx <= 0) return true;
   if (isTeacherUser()) return true;
-  const les = (typeof LESSONS !== 'undefined' ? LESSONS : []).find((l) => l.ch === ch);
+  const les = list[idx];
   if (les && les.term === 2 && !isTerm2UnlockedForStudent()) return false;
-  return getChapterStats(ch - 1).cleared;
+  return getChapterStats(list[idx - 1].ch).cleared;
 }
 
 function getClearedLessonCount() {
+  const list = (typeof LESSONS !== 'undefined' && Array.isArray(LESSONS)) ? LESSONS : [];
   let c = 0;
-  const totalCh = (typeof LESSONS !== 'undefined' ? LESSONS.length : 23);
-  for (let ch = 1; ch <= totalCh; ch++) {
-    if (getChapterStats(ch).cleared) c++;
+  for (let i = 0; i < list.length; i++) {
+    if (getChapterStats(list[i].ch).cleared) c++;
   }
   return c;
 }

@@ -17,7 +17,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js" defer></script>
-  <link rel="stylesheet" href="./css/styles.css?v=8.14.10" />
+  <link rel="stylesheet" href="./css/styles.css?v=8.14.11" />
 </head>
 <body>
 
@@ -152,7 +152,7 @@
               <button type="button" id="hero-legend-graded" class="hero-legend-chip" onmouseenter="hlHeroRing('graded')" onmouseleave="hlHeroRing(null)" onclick="switchTab('graded')">
                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: #E6FF00; border: 1px solid rgba(17,17,17,0.2);"></span>
                 <span>計分練習</span>
-                <span id="hero-row-graded-num" class="t-mono ml-1" style="color: var(--ink-muted);">0/138</span>
+                <span id="hero-row-graded-num" class="t-mono ml-1" style="color: var(--ink-muted);">0/142</span>
               </button>
               <button type="button" id="hero-legend-textbook" class="hero-legend-chip" onmouseenter="hlHeroRing('textbook')" onmouseleave="hlHeroRing(null)" onclick="switchTab('textbook')">
                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: #00E5FF;"></span>
@@ -367,7 +367,7 @@
 
           <div class="holo-crystal-inner pt-2.5 hairline-t flex items-start sm:items-center gap-2.5">
             <span class="t-mono px-2 py-0.5 rounded-md shrink-0 font-semibold" style="background: var(--bg-well); color: var(--ink-secondary);">編程指數公式</span>
-            <p id="homeProgFormula" class="t-ctrl m-0 leading-snug" style="color: var(--ink-secondary);">計分練習 70% + 準確性 30% + (額外加分: 課本例題 / 額外操練 10%) </p>
+            <p id="homeProgFormula" class="t-ctrl m-0 leading-snug" style="color: var(--ink-secondary);">計分練習 70% + 課本例題 15% + 額外操練 15%</p>
           </div>
         </div>
 
@@ -885,13 +885,13 @@
   </div>
 
   <!-- MODULAR SCRIPTS -->
-  <script src="./js/data-curriculum.js?v=8.14.10" defer></script>
-  <script src="./js/data-practice.js?v=8.14.10" defer></script>
-  <script src="./js/config.js?v=8.14.10" defer></script>
-  <script src="./js/api.js?v=8.14.10" defer></script>
-  <script src="./js/pyodide-engine.js?v=8.14.10" defer></script>
-  <script src="./js/fx-crystal-badge.js?v=8.14.10" defer></script>
-  <script src="./js/mascot-oei.js?v=8.14.10" defer></script>
-  <script src="./js/ui-app.js?v=8.14.10" defer></script>
+  <script src="./js/data-curriculum.js?v=8.14.11" defer></script>
+  <script src="./js/data-practice.js?v=8.14.11" defer></script>
+  <script src="./js/config.js?v=8.14.11" defer></script>
+  <script src="./js/api.js?v=8.14.11" defer></script>
+  <script src="./js/pyodide-engine.js?v=8.14.11" defer></script>
+  <script src="./js/fx-crystal-badge.js?v=8.14.11" defer></script>
+  <script src="./js/mascot-oei.js?v=8.14.11" defer></script>
+  <script src="./js/ui-app.js?v=8.14.11" defer></script>
 </body>
 </html>
