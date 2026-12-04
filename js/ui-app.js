@@ -759,6 +759,7 @@ function renderHomeLeaderboards(lbs, myRank) {
 
 // --- Tab Navigation (No Blank Page + Auto-Jump to First Uncompleted Question) ---
 async function switchTab(tabName) {
+  document.body.dataset.tab = state.tab;
   state.tab = tabName;
   state.filter = 'all';
 
@@ -2262,7 +2263,7 @@ function bindSecurityAndErgonomics() {
       if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Backspace')) {
         _silentAudit.keystrokes += 1;
       }
-      if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'v' && !isTeacherUser()) {
+      if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'v' && !isTeacherUser() && state.tab !== 'graded') {
         e.preventDefault();
         if (e.repeat) return;
         _silentAudit.pasteAttempts += 1;
@@ -2275,7 +2276,7 @@ function bindSecurityAndErgonomics() {
 
     ['paste', 'drop'].forEach((ev) => {
       el.addEventListener(ev, (e) => {
-        if (isTeacherUser()) return;
+        if (isTeacherUser() || state.tab === 'graded') return;
         e.preventDefault();
         _silentAudit.pasteAttempts += 1;
         const q = getActiveQuestion();
@@ -2310,7 +2311,7 @@ function bindSecurityAndErgonomics() {
 
   document.querySelectorAll('.no-select-stem').forEach((el) => {
     ['copy', 'cut', 'contextmenu'].forEach((ev) => {
-      el.addEventListener(ev, (e) => { if (!isTeacherUser()) e.preventDefault(); });
+      el.addEventListener(ev, (e) => { if (!isTeacherUser() && state.tab !== 'graded') e.preventDefault(); });
     });
   });
 }
